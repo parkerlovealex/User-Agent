@@ -1,0 +1,128 @@
+name: Set Vercel Env Secrets
+
+# One-time setup: generates the four server secrets for the ua-checker
+# Vercel project and writes them as Sensitive environment variables
+# through the Vercel API. The values are generated inside the runner,
+# masked in the logs, and never printed — nobody ever sees them.
+#
+# Requires one repository secret:
+#   VERCEL_TOKEN — a Vercel API token (vercel.com → Settings → Tokens)
+#
+# After a successful run, delete the VERCEL_TOKEN secret and revoke
+# the token on Vercel. This workflow file can also be deleted.
+
+on:
+  workflow_dispatch:
+    inputs:
+      team_id:
+        description: "Vercel team ID"
+        required: true
+        default: "team_3SU20du7vbWudX0twD69ZI07"
+      project_name:
+        description: "Vercel project name"
+        required: true
+        default: "ua-checker"
+
+permissions:
+  contents: read
+
+jobs:
+  set-env:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Resolve project ID
+        id: project
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          TEAM_ID: ${{ inputs.team_id }}
+          PROJECT_NAME: ${{ inputs.project_name }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${VERCEL_TOKEN:-}" ]; then
+            echo "::error::Repository secret VERCEL_TOKEN is not set."
+            exit 1
+          fi
+
+          PROJECT_ID="$(
+            curl -sS -f \
+              -H "Authorization: Bearer $VERCEL_TOKEN" \
+              "https://api.vercel.com/v9/projects/$PROJECT_NAME?teamId=$TEAM_ID" \
+              | jq -r '.id'
+          )"
+
+          if [ -z "$PROJECT_ID" ] || [ "$PROJECT_ID" = "null" ]; then
+            echo "::error::Could not resolve the Vercel project ID."
+            exit 1
+          fi
+
+          echo "Project resolved."
+          echo "PROJECT_ID=$PROJECT_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update the four secret variables
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          TEAM_ID: ${{ inputs.team_id }}
+          PROJECT_ID: ${{ steps.project.outputs.PROJECT_ID }}
+        run: |
+          set -euo pipefail
+
+          KEYS="SESSION_SECRET ADMIN_SESSION_SECRET RATE_LIMIT_SECRET CRON_SECRET"
+
+          # Current variables (names + ids only) for update-on-conflict.
+          EXISTING="$(
+            curl -sS -f \
+              -H "Authorization: Bearer $VERCEL_TOKEN" \
+              "https://api.vercel.com/v9/projects/$PROJECT_ID/env?teamId=$TEAM_ID&decrypt=false"
+          )"
+
+          for KEY in $KEYS; do
+            VALUE="$(openssl rand -hex 32)"
+            echo "::add-mask::$VALUE"
+
+            BODY="$(jq -n \
+              --arg key "$KEY" \
+              --arg value "$VALUE" \
+              '{key: $key, value: $value, type: "sensitive", target: ["production", "preview"]}')"
+            echo "::add-mask::$BODY"
+
+            HTTP="$(curl -sS -o /tmp/resp.json -w '%{http_code}' \
+              -X POST \
+              -H "Authorization: Bearer $VERCEL_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d "$BODY" \
+              "https://api.vercel.com/v10/projects/$PROJECT_ID/env?teamId=$TEAM_ID")"
+
+            if [ "$HTTP" = "200" ] || [ "$HTTP" = "201" ]; then
+              echo "$KEY: created"
+              continue
+            fi
+
+            ERROR_CODE="$(jq -r '.error.code // empty' /tmp/resp.json)"
+            if [ "$ERROR_CODE" = "ENV_ALREADY_EXISTS" ]; then
+              ENV_ID="$(echo "$EXISTING" | jq -r --arg k "$KEY" '.envs[] | select(.key == $k) | .id' | head -n 1)"
+              if [ -z "$ENV_ID" ]; then
+                echo "::error::$KEY exists but its ID could not be found."
+                exit 1
+              fi
+              curl -sS -f \
+                -X PATCH \
+                -H "Authorization: Bearer $VERCEL_TOKEN" \
+                -H "Content-Type: application/json" \
+                -d "$BODY" \
+                "https://api.vercel.com/v9/projects/$PROJECT_ID/env/$ENV_ID?teamId=$TEAM_ID" \
+                > /dev/null
+              echo "$KEY: updated"
+              continue
+            fi
+
+            echo "::error::$KEY failed (HTTP $HTTP): $(jq -r '.error.message // "unknown error"' /tmp/resp.json)"
+            exit 1
+          done
+
+          echo ""
+          echo "SUCCESS — all four secret variables are set on the project."
+          echo "Next: redeploy the project so the new variables take effect."
