@@ -1,0 +1,15 @@
+{
+  "extends": ["stylelint-config-standard"],
+  "rules": {
+    "custom-property-empty-line-before": [
+      "always",
+      {
+        "except": ["after-custom-property", "first-nested"]
+      }
+    ],
+    "custom-property-pattern": "^[a-z][a-z0-9-]*$",
+    "declaration-no-important": true,
+    "media-feature-range-notation": "prefix",
+    "selector-class-pattern": "^[a-z][a-z0-9-]*$"
+  }
+}
