@@ -1,0 +1,133 @@
+.header {
+  min-height: var(--header-height);
+  display: flex;
+  align-items: center;
+  padding-inline: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.header-inner {
+  display: flex;
+  width: 100%;
+  max-width: var(--container-max);
+  align-items: center;
+  justify-content: space-between;
+  margin-inline: auto;
+}
+
+.brand {
+  display: inline-flex;
+  min-height: var(--control-height);
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-18);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.brand-mark {
+  width: var(--brand-mark-size-mobile);
+  height: var(--brand-mark-size-mobile);
+  flex: none;
+  color: var(--color-brand);
+}
+
+.navigation {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.navigation a,
+.footer a {
+  display: inline-flex;
+  min-height: var(--control-height);
+  align-items: center;
+  color: var(--color-link);
+  font-size: var(--font-size-14);
+}
+
+.page {
+  width: 100%;
+  max-width: var(--content-max);
+  margin-inline: auto;
+  padding-block: var(--space-section-mobile);
+}
+
+.heading {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-30);
+  line-height: var(--line-height-heading);
+}
+
+.description {
+  color: var(--color-muted);
+  font-size: var(--font-size-16);
+}
+
+.retry-button {
+  min-height: var(--control-height);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--color-brand);
+  border-radius: var(--radius-md);
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+}
+
+.retry-button:active {
+  opacity: 0.88;
+}
+
+.footer {
+  padding-inline: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+@media (hover: hover) {
+  .navigation a:hover,
+  .footer a:hover {
+    text-decoration: underline;
+  }
+
+  .retry-button:hover {
+    border-color: var(--color-neutral-800);
+    background: var(--color-neutral-800);
+  }
+}
+
+@media (min-width: 360px) {
+  .brand {
+    gap: var(--space-3);
+    font-size: var(--font-size-20);
+  }
+
+  .brand-mark {
+    width: var(--brand-mark-size);
+    height: var(--brand-mark-size);
+  }
+
+  .navigation {
+    gap: var(--space-4);
+  }
+}
+
+@media (min-width: 768px) {
+  .header {
+    padding-inline: var(--space-6);
+  }
+
+  .footer {
+    padding-inline: var(--space-6);
+  }
+
+  .page {
+    padding-block: var(--space-section-desktop);
+  }
+}
