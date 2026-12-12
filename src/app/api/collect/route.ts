@@ -1,0 +1,64 @@
+import { isSameOrigin, getClientIp } from "@/lib/request-security";
+import { activePolicy, recordRejection, saveClick } from "@/lib/collection";
+import { verifyOpening } from "@/lib/opening";
+import { issue, jsonInput } from "@/lib/http";
+import { isObject } from "@/lib/validation";
+import { normalizeObservations } from "@/lib/collection-validation";
+import { allowCollectionRequest } from "@/lib/rate-limit";
+import { getDatabase } from "@/lib/database";
+
+function headersWithinLimits(headers: Headers) {
+  for (const [name, value] of headers) {
+    if (name === "user-agent" && value.length > 8192) return false;
+    if (
+      (name.startsWith("sec-ch-ua") || name === "accept-language") &&
+      value.length > 2048
+    )
+      return false;
+  }
+  return true;
+}
+export async function POST(request: Request) {
+  if (!isSameOrigin(request)) return issue("Request origin rejected.", 403);
+  try {
+    const ip = getClientIp(request.headers);
+    if (!(await allowCollectionRequest(getDatabase(), ip)))
+      return issue("Collection rate exceeded.", 429);
+    const grant = verifyOpening(request.headers.get("x-smartlink-consent"), "accepted");
+    if (!grant) {
+      await recordRejection("invalid_token");
+      return issue("This opening requires valid consent.", 403);
+    }
+    const policy = await activePolicy(grant);
+    if (!policy) return issue("Collection is unavailable for this opening.", 409);
+    if (!policy.pending) {
+      await recordRejection("invalid_token");
+      return issue("This opening has already been used.", 409);
+    }
+    const input = await jsonInput(request, 32768);
+    if (input instanceof Response) {
+      await recordRejection("invalid_payload", grant);
+      return input;
+    }
+    const data = normalizeObservations(input.value);
+    if (!isObject(input.value) || !data || !headersWithinLimits(request.headers)) {
+      await recordRejection("invalid_payload", grant);
+      return issue("Invalid device fields.", 400);
+    }
+    const redirect = await saveClick(
+      grant,
+      policy,
+      request.headers,
+      data,
+      input.value,
+      ip,
+    );
+    if (!redirect) return issue("This visit could not be processed.", 409);
+    return Response.json(
+      { redirect },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  } catch {
+    return issue("Collection is unavailable.", 503);
+  }
+}
