@@ -1,22 +1,10 @@
 "use client";
-
-import styles from "./error.module.css";
-
-type ErrorPageProps = {
-  error: Error & { digest?: string };
-  reset: () => void;
-};
-
-export default function ErrorPage({ reset }: ErrorPageProps) {
+export default function ErrorPage({ reset }: { reset: () => void }) {
   return (
-    <section className={styles.page} role="alert" aria-labelledby="error-title">
-      <h1 className={styles.heading} id="error-title">
-        Something went wrong
-      </h1>
-      <p className={styles.description}>
-        We could not load this page. Please try again.
-      </p>
-      <button className={styles["retry-button"]} type="button" onClick={reset}>
+    <section id="main" role="alert" className="panel notice">
+      <h1>Temporarily unavailable</h1>
+      <p>The requested page could not be loaded.</p>
+      <button className="button" onClick={reset}>
         Try again
       </button>
     </section>

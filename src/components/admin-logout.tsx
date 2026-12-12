@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
-import styles from "./admin.module.css";
 
 export function AdminLogout() {
   const router = useRouter();
@@ -27,7 +26,7 @@ export function AdminLogout() {
   return (
     <div>
       <button
-        className={`${styles["admin-button"]} ${styles["secondary-button"]}`}
+        className="button secondary"
         type="button"
         onClick={signOut}
         disabled={pending}
@@ -36,7 +35,7 @@ export function AdminLogout() {
         {pending ? "Signing out" : "Sign out"}
       </button>
       {error ? (
-        <p className={styles["record-error"]} role="alert">
+        <p className="error" role="alert">
           {error}
         </p>
       ) : null}

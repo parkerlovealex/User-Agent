@@ -1,52 +1,64 @@
-import type { ClientHintBrand, ClientHints } from "./collection-types";
-
+import type { ClientHints, ClientHintBrand } from "./collection-types";
 function parseBrands(value: string | null): ClientHintBrand[] {
   if (!value) return [];
-  const matches = [...value.matchAll(/"([^"]+)";v="([^"]+)"/g)];
-  return matches.slice(0, 8).map((match) => ({
-    brand: (match[1] ?? "").slice(0, 64),
-    version: (match[2] ?? "").slice(0, 32),
-  }));
+  return [...value.matchAll(/"([^"]{1,64})"\s*;\s*v="([^"]{1,32})"/g)]
+    .slice(0, 12)
+    .map((m) => ({ brand: m[1], version: m[2] }));
 }
-
-function parseQuoted(value: string | null): string | null {
-  if (!value) return null;
-  return value.replace(/^"|"$/g, "").slice(0, 64);
-}
-
-export function mergeClientHints(
-  payloadHints: ClientHints | null,
-  headers: Headers,
-): ClientHints | null {
-  const headerBrands = parseBrands(headers.get("sec-ch-ua"));
-  const headerMobile = headers.get("sec-ch-ua-mobile");
-  const headerPlatform = parseQuoted(headers.get("sec-ch-ua-platform"));
-  const headerArchitecture = parseQuoted(headers.get("sec-ch-ua-arch"));
-  const headerBitness = parseQuoted(headers.get("sec-ch-ua-bitness"));
-  const headerModel = parseQuoted(headers.get("sec-ch-ua-model"));
-  const headerPlatformVersion = parseQuoted(headers.get("sec-ch-ua-platform-version"));
-  const merged: ClientHints = {
-    brands: headerBrands.length ? headerBrands : (payloadHints?.brands ?? []),
-    fullVersionList: payloadHints?.fullVersionList ?? [],
-    mobile:
-      headerMobile === "?1"
-        ? true
-        : headerMobile === "?0"
-          ? false
-          : (payloadHints?.mobile ?? null),
-    platform: headerPlatform ?? payloadHints?.platform ?? null,
-    architecture: payloadHints?.architecture ?? headerArchitecture,
-    bitness: payloadHints?.bitness ?? headerBitness,
-    model: payloadHints?.model ?? headerModel,
-    platformVersion: payloadHints?.platformVersion ?? headerPlatformVersion,
-    wow64: payloadHints?.wow64 ?? null,
+const stringHeaders = {
+  platform: "platform",
+  platformVersion: "platform-version",
+  model: "model",
+  architecture: "arch",
+  bitness: "bitness",
+} as const;
+const boolHeaders = { mobile: "mobile", wow64: "wow64" } as const;
+export function mergeClientHints(payload: ClientHints | null, headers: Headers) {
+  const hints: ClientHints = {
+    formFactors: [],
+    brands: [],
+    fullVersionList: [],
+    mobile: null,
+    wow64: null,
+    platform: null,
+    platformVersion: null,
+    model: null,
+    architecture: null,
+    bitness: null,
   };
-
-  const hasValues =
-    merged.brands.length > 0 ||
-    merged.fullVersionList.length > 0 ||
-    merged.mobile !== null ||
-    merged.platform !== null ||
-    merged.model !== null;
-  return hasValues ? merged : null;
+  const sources: Partial<Record<keyof ClientHints, string>> = {};
+  const headerForms = [
+    ...(headers.get("sec-ch-ua-form-factors") ?? "").matchAll(/"([a-zA-Z -]{1,32})"/g),
+  ]
+    .slice(0, 8)
+    .map((m) => m[1]);
+  hints.formFactors = headerForms.length ? headerForms : (payload?.formFactors ?? []);
+  if (hints.formFactors.length)
+    sources.formFactors = headerForms.length
+      ? "sec-ch-ua-form-factors"
+      : "navigator.userAgentData.formFactors";
+  for (const key of ["brands", "fullVersionList"] as const) {
+    const header = key === "brands" ? "sec-ch-ua" : "sec-ch-ua-full-version-list";
+    const list = parseBrands(headers.get(header));
+    hints[key] = list.length ? list : (payload?.[key] ?? []);
+    if (hints[key].length)
+      sources[key] = list.length ? header : `navigator.userAgentData.${key}`;
+  }
+  for (const key of Object.keys(stringHeaders) as (keyof typeof stringHeaders)[]) {
+    const header = `sec-ch-ua-${stringHeaders[key]}`;
+    const value = headers.get(header)?.replace(/^"|"$/g, "").trim();
+    const fromHeader = value && value.length <= 160 ? value : null;
+    hints[key] = fromHeader ?? payload?.[key] ?? null;
+    if (hints[key] !== null)
+      sources[key] = fromHeader ? header : `navigator.userAgentData.${key}`;
+  }
+  for (const key of Object.keys(boolHeaders) as (keyof typeof boolHeaders)[]) {
+    const header = `sec-ch-ua-${boolHeaders[key]}`,
+      raw = headers.get(header);
+    const value = raw === "?1" ? true : raw === "?0" ? false : null;
+    hints[key] = value ?? payload?.[key] ?? null;
+    if (hints[key] !== null)
+      sources[key] = value !== null ? header : `navigator.userAgentData.${key}`;
+  }
+  return { hints, sources };
 }

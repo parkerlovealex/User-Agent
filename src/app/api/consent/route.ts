@@ -1,86 +1,84 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { readBoundedJson } from "@/lib/tool-dns";
-import {
-  CONSENT_COOKIE_NAME,
-  CONSENT_COOKIE_VALUE,
-  CONSENT_MAX_AGE,
-  CONSENT_SIGNATURE_COOKIE_NAME,
-  SESSION_COOKIE_NAME,
-  SESSION_MAX_AGE,
-  createConsentSignature,
-  createSessionToken,
-  isSameOrigin,
-  shouldUseSecureCookies,
-} from "@/lib/request-security";
+import { isSameOrigin } from "@/lib/request-security";
+import { fallbackForLink, recordChoice } from "@/lib/collection";
+import { acceptOpening, fallbackLinkId, verifyOpening } from "@/lib/opening";
+import { isObject, onlyKeys } from "@/lib/validation";
+import { issue, jsonInput } from "@/lib/http";
+import { readBoundedText } from "@/lib/request-body";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-type ValidationResult = { status: number; message: string } | null;
-
-function consentError(message: string, status: number) {
-  return NextResponse.json(
-    { error: message },
-    { status, headers: { "Cache-Control": "no-store" } },
-  );
-}
-
-function isValidConsentAction(value: unknown): boolean {
-  if (typeof value !== "object" || value === null) return false;
-  if (!("action" in value) || !("version" in value)) return false;
-  if (Object.keys(value).length !== 2) return false;
-  return value.action === "agree" && value.version === CONSENT_COOKIE_VALUE;
-}
-
-async function validateConsentRequest(request: NextRequest): Promise<ValidationResult> {
-  const contentType = request.headers.get("content-type")?.split(";")[0].trim();
-  if (contentType?.toLowerCase() !== "application/json") {
-    return { status: 415, message: "JSON content type is required." };
-  }
-  const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (contentLength > 256) return { status: 400, message: "Invalid consent action." };
-
+async function formInput(request: Request) {
   try {
-    return isValidConsentAction(await readBoundedJson(request, 256))
-      ? null
-      : { status: 400, message: "Invalid consent action." };
+    const fields = new URLSearchParams(await readBoundedText(request, 800));
+    if (
+      fields.size !== 2 ||
+      fields.get("decision") !== "decline" ||
+      !fields.has("opening")
+    )
+      return issue("Invalid choice.", 400);
+    return { value: Object.fromEntries(fields) };
   } catch {
-    return { status: 400, message: "Invalid consent action." };
+    return issue("Invalid or oversized form.", 400);
   }
 }
 
-function createConsentResponse(request: Request) {
-  const sessionToken = createSessionToken();
-  const signature = createConsentSignature(sessionToken);
-  const response = NextResponse.json({ accepted: true });
-  const secure = shouldUseSecureCookies(request);
-  const cookieOptions = {
-    httpOnly: true,
-    secure,
-    sameSite: "lax" as const,
-    path: "/",
-    maxAge: CONSENT_MAX_AGE,
-  };
-  response.cookies.set(CONSENT_COOKIE_NAME, CONSENT_COOKIE_VALUE, cookieOptions);
-  response.cookies.set(CONSENT_SIGNATURE_COOKIE_NAME, signature, cookieOptions);
-  response.cookies.set(SESSION_COOKIE_NAME, sessionToken, {
-    ...cookieOptions,
-    maxAge: SESSION_MAX_AGE,
-  });
-  response.headers.set("Cache-Control", "no-store");
-  return response;
-}
-
-export async function POST(request: NextRequest) {
-  if (!isSameOrigin(request)) return consentError("Request origin rejected.", 403);
-  const validationError = await validateConsentRequest(request);
-  if (validationError) {
-    return consentError(validationError.message, validationError.status);
-  }
-
+export async function POST(request: Request) {
+  if (!isSameOrigin(request)) return issue("Request origin rejected.", 403);
+  const form =
+    request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ===
+    "application/x-www-form-urlencoded";
+  const input = form ? await formInput(request) : await jsonInput(request, 800);
+  if (input instanceof Response) return input;
+  const { value } = input;
+  if (
+    !isObject(value) ||
+    !onlyKeys(value, ["opening", "decision"]) ||
+    typeof value.opening !== "string" ||
+    (value.decision !== "accept" && value.decision !== "decline")
+  )
+    return issue("Invalid choice.", 400);
   try {
-    return createConsentResponse(request);
+    const opening = verifyOpening(value.opening, "opening");
+    if (!opening) {
+      const id = form ? fallbackLinkId(value.opening) : null;
+      const fallback = id ? await fallbackForLink(id) : null;
+      return fallback
+        ? Response.redirect(fallback, 303)
+        : issue("This opening is invalid or expired.", 403);
+    }
+    const choice = await recordChoice(opening, value.decision);
+    if (form) {
+      const fallback = choice.fallback ?? (await fallbackForLink(opening.link));
+      return fallback
+        ? Response.redirect(fallback, 303)
+        : issue("This link is unavailable.", 404);
+    }
+    if (choice.limited) return issue("Too many requests.", 429);
+    if (!choice.applied || !choice.fallback)
+      return issue("This opening is unavailable or already used.", 409);
+    const result =
+      value.decision === "accept"
+        ? { grant: acceptOpening(opening) }
+        : { redirect: choice.fallback };
+    return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
-    return consentError("Consent storage is temporarily unavailable.", 503);
+    if (form) {
+      try {
+        const id = fallbackLinkId(value.opening);
+        const fallback = id ? await fallbackForLink(id) : null;
+        if (fallback) return Response.redirect(fallback, 303);
+      } catch {
+        /* No trusted destination can be resolved. */
+      }
+      return new Response(
+        "The link is temporarily unavailable. Please go back and try again.",
+        {
+          status: 503,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store",
+          },
+        },
+      );
+    }
+    return issue("Collection is unavailable.", 503);
   }
 }

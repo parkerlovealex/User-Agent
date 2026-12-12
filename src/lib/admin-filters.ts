@@ -1,66 +1,99 @@
-export type AdminFilters = {
-  q: string;
-  country: string;
-  app: string;
-  traffic: string;
-  from: string;
-  to: string;
-  page: number;
+import { isUuid } from "./validation";
+export const filtersList = {
+  browser: "Browser",
+  version: "Browser version",
+  app: "Application",
+  os: "Operating system",
+  category: "Device category",
+  manufacturer: "Manufacturer",
+  model: "Device model",
+  ram: "RAM bucket (GiB)",
+  screen: "Screen resolution",
 };
-
-export type SearchParameterRecord = Record<string, string | string[] | undefined>;
-
-function firstValue(value: string | string[] | undefined): string {
-  return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
+const columns = {
+  browser: "browser_name",
+  version: "browser_version",
+  app: "application_name",
+  os: "operating_system",
+  category: "device_type",
+  manufacturer: "manufacturer",
+  model: "device_model",
+} as const;
+export type FilterInput = URLSearchParams;
+export function pageParams(params: Record<string, string | string[] | undefined>) {
+  const out = new URLSearchParams();
+  for (const [key, val] of Object.entries(params)) {
+    if (typeof val === "string" && val) out.set(key, val);
+  }
+  return out;
 }
-
-function validDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+function validDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < "0001-01-01") return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.valueOf()) && date.toISOString().startsWith(value);
 }
-
-function defaultRange() {
-  const today = new Date();
-  const end = today.toISOString().slice(0, 10);
-  const startDate = new Date(today.getTime() - 6 * 86400000);
-  return { from: startDate.toISOString().slice(0, 10), to: end };
-}
-
-export function parseAdminFilters(params: SearchParameterRecord): AdminFilters {
-  const defaults = defaultRange();
-  const requestedFrom = firstValue(params.from);
-  const requestedTo = firstValue(params.to);
-  const from = validDate(requestedFrom) ? requestedFrom : defaults.from;
-  const to = validDate(requestedTo) ? requestedTo : defaults.to;
-  const rangeIsOrdered = from <= to;
-  const trafficValue = firstValue(params.traffic);
-  const traffic = ["human", "bot", "link_preview", "unknown"].includes(trafficValue)
-    ? trafficValue
-    : "";
-
-  return {
-    q: firstValue(params.q).trim().slice(0, 100),
-    country: firstValue(params.country).trim().toUpperCase().slice(0, 2),
-    app: firstValue(params.app).trim().slice(0, 60),
-    traffic,
-    from: rangeIsOrdered ? from : defaults.from,
-    to: rangeIsOrdered ? to : defaults.to,
-    page: Math.max(
-      1,
-      Math.min(10000, Number.parseInt(firstValue(params.page), 10) || 1),
-    ),
+export function recordFilter(params: FilterInput) {
+  const conditions = ["c.expires_at>now()"],
+    args: (string | number)[] = [];
+  const add = (value: string | number) => {
+    args.push(value);
+    return `$${args.length}`;
   };
-}
-
-export function buildFilterQuery(filters: AdminFilters, page?: number): string {
-  const params = new URLSearchParams();
-  params.set("from", filters.from);
-  params.set("to", filters.to);
-  if (filters.q) params.set("q", filters.q);
-  if (filters.country) params.set("country", filters.country);
-  if (filters.app) params.set("app", filters.app);
-  if (filters.traffic) params.set("traffic", filters.traffic);
-  if (page && page > 1) params.set("page", String(page));
-  return params.toString();
+  const read = (key: string) => {
+    const value = (params.get(key) ?? "").trim();
+    if (/[\p{Cc}\p{Cs}]/u.test(value)) throw new Error("Invalid filter text.");
+    if (value.length > 200)
+      throw new Error("Filter values may contain up to 200 characters.");
+    return value;
+  };
+  for (const [name, column, allowed] of [
+    ["decision", "consent_status", ["accepted", "declined"]],
+    ["risk", "risk_level", ["Low", "Medium", "High", "Critical"]],
+  ] as const) {
+    const v = read(name);
+    if (!v) continue;
+    if (!(allowed as readonly string[]).includes(v))
+      throw new Error("Invalid " + name + " filter.");
+    conditions.push(`c.${column}=${add(v)}`);
+  }
+  const smartlink = read("smartlink");
+  if (smartlink) {
+    if (!isUuid(smartlink)) throw new Error("Invalid Smartlink ID.");
+    conditions.push(`c.smartlink_id=${add(smartlink)}::uuid`);
+  }
+  for (const key of Object.keys(columns) as (keyof typeof columns)[]) {
+    const value = read(key);
+    if (value) conditions.push(`lower(c.${columns[key]})=lower(${add(value)})`);
+  }
+  const ram = read("ram");
+  if (ram) {
+    if (!/^(?:\d+|\d*\.\d+)$/.test(ram) || Number(ram) <= 0 || Number(ram) > 1024)
+      throw new Error("Enter a valid RAM bucket.");
+    conditions.push(`c.device_memory_estimate=${add(Number(ram))}::real`);
+  }
+  const screen = read("screen");
+  if (screen) {
+    const dims = /^(\d{1,6})\s*[x×]\s*(\d{1,6})$/i.exec(screen);
+    if (!dims) throw new Error("Use width × height for screen resolution.");
+    conditions.push(
+      `c.screen_width=${add(Number(dims[1]))} AND c.screen_height=${add(Number(dims[2]))}`,
+    );
+  }
+  const from = read("from"),
+    to = read("to");
+  if ((from && !validDate(from)) || (to && !validDate(to)) || (from && to && from > to))
+    throw new Error("Enter a valid UTC date range.");
+  if (from) conditions.push(`c.clicked_at>=${add(from + "T00:00:00Z")}::timestamptz`);
+  if (to)
+    conditions.push(
+      `c.clicked_at<${add(to + "T00:00:00Z")}::timestamptz+interval '24 hours'`,
+    );
+  const q = read("q");
+  if (q) {
+    const p = add(q);
+    conditions.push(
+      `strpos(lower(concat_ws(' ',s.name,c.id,c.click_reference,c.fingerprint_hash,c.browser_name,c.browser_version,c.application_name,c.operating_system,c.device_type,c.manufacturer,c.device_model)),lower(${p}))>0`,
+    );
+  }
+  return { where: conditions.join(" AND "), args };
 }

@@ -134,3 +134,9 @@ export function adminCookieOptions(request: Request) {
     maxAge: ADMIN_SESSION_MAX_AGE,
   };
 }
+
+export async function revokeOtherSessions(request: Request, email: string) {
+  const token = readAdminCookie(request);
+  if (!token) throw new Error("Missing session.");
+  await getDatabase()`DELETE FROM admin_sessions WHERE actor_email=${email} AND token_hash<>${hashAdminToken(token)}`;
+}

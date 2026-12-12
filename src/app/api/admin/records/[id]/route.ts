@@ -1,53 +1,21 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { getAdminSessionFromRequest } from "@/lib/admin-auth";
-import { deleteAdminRecord, isValidRecordId } from "@/lib/admin-data";
-import { isSameOrigin } from "@/lib/request-security";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-type RouteContext = { params: Promise<{ id: string }> };
-
-export async function DELETE(request: NextRequest, context: RouteContext) {
-  if (!isSameOrigin(request)) {
-    return NextResponse.json(
-      { error: "Request origin rejected." },
-      { status: 403, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-  const session = await getAdminSessionFromRequest(request);
-  if (!session) {
-    return NextResponse.json(
-      { error: "Authentication required." },
-      { status: 401, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-  const { id } = await context.params;
-  if (!isValidRecordId(id)) {
-    return NextResponse.json(
-      { error: "Invalid record identifier." },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-
+import { adminWrite, issue, deletionConfirmed } from "@/lib/http";
+import { deleteAdminRecord } from "@/lib/admin-data";
+import { isUuid } from "@/lib/validation";
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const auth = await adminWrite(request);
+  if (auth instanceof Response) return auth;
+  const { id } = await params;
+  if (!isUuid(id)) return issue("Invalid record ID.", 400);
+  if (!(await deletionConfirmed(request, id)))
+    return issue("Confirm this visit ID to delete it.", 400);
   try {
-    const deleted = await deleteAdminRecord(id, session.email);
-    if (!deleted) {
-      return NextResponse.json(
-        { error: "Record not found." },
-        { status: 404, headers: { "Cache-Control": "no-store" } },
-      );
-    }
-    return NextResponse.json(
-      { deleted: true },
-      {
-        headers: { "Cache-Control": "no-store" },
-      },
-    );
+    return (await deleteAdminRecord(id, auth.email))
+      ? new Response(null, { status: 204 })
+      : issue("Record not found.", 404);
   } catch {
-    return NextResponse.json(
-      { error: "The record could not be deleted. Please retry." },
-      { status: 503, headers: { "Cache-Control": "no-store" } },
-    );
+    return issue("Could not delete the record.", 503);
   }
 }

@@ -1,44 +1,112 @@
-import { NextResponse, type NextRequest } from "next/server";
 import { getAdminSessionFromRequest } from "@/lib/admin-auth";
-import { buildVisitorCsv } from "@/lib/admin-csv";
-import { getAdminRecords } from "@/lib/admin-data";
-import { parseAdminFilters } from "@/lib/admin-filters";
-
-export const runtime = "nodejs";
+import { recordFilter } from "@/lib/admin-filters";
+import { exportBatch, type DeviceRecord } from "@/lib/admin-data";
+import { fieldNames } from "@/lib/device-fields";
+import { protectCsvValue } from "@/lib/admin-csv";
+import { issue } from "@/lib/http";
 export const dynamic = "force-dynamic";
-const EXPORT_LIMIT = 10000;
-
-export async function GET(request: NextRequest) {
-  if (!(await getAdminSessionFromRequest(request))) {
-    return NextResponse.json(
-      { error: "Authentication required." },
-      { status: 401, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-
+export const maxDuration = 300;
+const columns: (keyof DeviceRecord)[] = [
+  "id",
+  "click_reference",
+  "smartlink_id",
+  "smartlink_name",
+  "clicked_at",
+  "consent_status",
+  "consented_at",
+  "collected_at",
+  "user_agent",
+  "notice_revision",
+  "consent_notice",
+  "fingerprint_hash",
+  "fingerprint_version",
+  "duplicate_device",
+  "trust_score",
+  "risk_level",
+  "positive_reasons",
+  "negative_reasons",
+  "risk_explanation",
+  "ip_address",
+  "raw_payload",
+  "normalized_signals",
+  ...fieldNames,
+  "client_hints",
+  "detection_sources",
+  "detection_confidence",
+  "availability",
+  "expires_at",
+];
+function csvRow(row: DeviceRecord) {
+  return columns
+    .map((key) => {
+      const v = row[key];
+      return protectCsvValue(
+        v instanceof Date
+          ? v.toISOString()
+          : typeof v === "object" && v !== null
+            ? JSON.stringify(v)
+            : v,
+      );
+    })
+    .join(",");
+}
+export async function GET(request: Request) {
+  if (!(await getAdminSessionFromRequest(request)))
+    return issue("Authentication required.", 401);
+  const params = new URL(request.url).searchParams,
+    format = params.get("format") ?? "csv";
+  if (format !== "csv" && format !== "json") return issue("Choose CSV or JSON.", 400);
+  let filter;
   try {
-    const filters = parseAdminFilters(
-      Object.fromEntries(request.nextUrl.searchParams.entries()),
-    );
-    const { records, total } = await getAdminRecords(
-      { ...filters, page: 1 },
-      EXPORT_LIMIT,
-    );
-    const csv = buildVisitorCsv(records);
-    const response = new NextResponse(csv, {
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": 'attachment; filename="user-agent-visitors.csv"',
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-        "X-Export-Truncated": total > records.length ? "true" : "false",
+    filter = recordFilter(params);
+  } catch (error) {
+    return issue((error as Error).message, 400);
+  }
+  const selection = filter,
+    csv = format === "csv";
+  try {
+    let batch = await exportBatch(selection),
+      started = false,
+      finished = false;
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        if (finished) {
+          controller.close();
+          return;
+        }
+        let chunk = started
+          ? ""
+          : csv
+            ? "\ufeff" + columns.map(protectCsvValue).join(",") + "\r\n"
+            : "[";
+        for (const { cursor_time: cursorTime, ...row } of batch) {
+          void cursorTime;
+          chunk += csv
+            ? csvRow(row) + "\r\n"
+            : (started ? "," : "") + JSON.stringify(row);
+          started = true;
+        }
+        const last = batch.at(-1);
+        if (batch.length < 250 || !last) {
+          if (!csv) chunk += "]";
+          finished = true;
+        }
+        controller.enqueue(encoder.encode(chunk));
+        if (!finished && last)
+          batch = await exportBatch(selection, { time: last.cursor_time, id: last.id });
       },
     });
-    return response;
+    return new Response(stream, {
+      headers: {
+        "Content-Type": csv
+          ? "text/csv; charset=utf-8"
+          : "application/json; charset=utf-8",
+        "Content-Disposition": `attachment; filename="smartlink-records.${format}"`,
+        "Cache-Control": "private, no-store",
+      },
+    });
   } catch {
-    return NextResponse.json(
-      { error: "CSV export is temporarily unavailable." },
-      { status: 503, headers: { "Cache-Control": "no-store" } },
-    );
+    return issue("Export is temporarily unavailable.", 503);
   }
 }

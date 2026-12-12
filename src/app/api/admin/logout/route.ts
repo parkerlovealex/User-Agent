@@ -19,6 +19,11 @@ export async function POST(request: NextRequest) {
     );
   }
   const session = await getAdminSessionFromRequest(request);
+  if (!session)
+    return NextResponse.json(
+      { error: "Authentication required." },
+      { status: 401, headers: { "Cache-Control": "no-store" } },
+    );
   try {
     await revokeAdminSession(request);
   } catch {
@@ -34,8 +39,6 @@ export async function POST(request: NextRequest) {
   });
   response.headers.set("Cache-Control", "no-store");
 
-  if (session) {
-    await writeAdminAudit(session.email, "logout").catch(() => undefined);
-  }
+  await writeAdminAudit(session.email, "logout").catch(() => undefined);
   return response;
 }

@@ -24,6 +24,22 @@ function validBrands(value: unknown): ClientHintBrand[] {
   });
 }
 
+export function boundedProbe<T>(
+  probe: () => Promise<T | undefined>,
+  timeoutMs = 650,
+): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), timeoutMs);
+    Promise.resolve()
+      .then(probe)
+      .then(
+        (value) => resolve(value ?? null),
+        () => resolve(null),
+      )
+      .finally(() => clearTimeout(timer));
+  });
+}
+
 export async function readBrowserClientHints(): Promise<ClientHints | null> {
   const browser = navigator as Navigator & { userAgentData?: UserAgentData };
   const data = browser.userAgentData;
@@ -32,19 +48,25 @@ export async function readBrowserClientHints(): Promise<ClientHints | null> {
   let highEntropy: Record<string, unknown> = {};
   try {
     highEntropy =
-      (await data.getHighEntropyValues?.([
-        "architecture",
-        "bitness",
-        "model",
-        "platformVersion",
-        "fullVersionList",
-        "wow64",
-      ])) ?? {};
+      (await boundedProbe(async () =>
+        data.getHighEntropyValues?.([
+          "architecture",
+          "bitness",
+          "model",
+          "platformVersion",
+          "fullVersionList",
+          "wow64",
+          "formFactors",
+        ]),
+      )) ?? {};
   } catch {
     highEntropy = {};
   }
 
   return {
+    formFactors: Array.isArray(highEntropy.formFactors)
+      ? highEntropy.formFactors.filter((v): v is string => typeof v === "string")
+      : [],
     brands: validBrands(data.brands),
     fullVersionList: validBrands(highEntropy.fullVersionList),
     mobile: typeof data.mobile === "boolean" ? data.mobile : null,

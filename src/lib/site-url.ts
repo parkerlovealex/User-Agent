@@ -1,5 +1,4 @@
 const FALLBACK_SITE_URL = "https://your-project.vercel.app";
-const DEFAULT_DISAGREE_REDIRECT = "https://www.google.com";
 
 export function getSiteUrl(): URL {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
@@ -9,14 +8,15 @@ export function getSiteUrl(): URL {
   ) {
     throw new Error("Configure the production NEXT_PUBLIC_SITE_URL before deployment.");
   }
-  const configuredUrl = configured || FALLBACK_SITE_URL;
+  const configuredUrl = configured || "http://localhost:3000";
   const siteUrl = new URL(configuredUrl);
 
-  if (process.env.NODE_ENV === "production" && siteUrl.protocol !== "https:") {
+  if (process.env.VERCEL_ENV === "production" && siteUrl.protocol !== "https:") {
     throw new Error("NEXT_PUBLIC_SITE_URL must use HTTPS in production.");
   }
 
   if (
+    !["http:", "https:"].includes(siteUrl.protocol) ||
     siteUrl.username ||
     siteUrl.password ||
     siteUrl.pathname !== "/" ||
@@ -27,19 +27,4 @@ export function getSiteUrl(): URL {
   }
 
   return new URL(`${siteUrl.origin}/`);
-}
-
-export function getDisagreeRedirectUrl(): string {
-  const configuredUrl =
-    process.env.NEXT_PUBLIC_DISAGREE_REDIRECT_URL?.trim() || DEFAULT_DISAGREE_REDIRECT;
-
-  try {
-    const destination = new URL(configuredUrl);
-    if (destination.protocol !== "https:" && destination.protocol !== "http:") {
-      return DEFAULT_DISAGREE_REDIRECT;
-    }
-    return destination.toString();
-  } catch {
-    return DEFAULT_DISAGREE_REDIRECT;
-  }
 }

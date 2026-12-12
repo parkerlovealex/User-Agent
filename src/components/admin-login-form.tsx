@@ -44,7 +44,13 @@ export function AdminLoginForm() {
   }
 
   return (
-    <form className={styles.form} onSubmit={submit}>
+    <form
+      className={styles.form}
+      method="post"
+      action="/api/admin/login"
+      onSubmit={submit}
+    >
+      <noscript>Enable JavaScript to sign in.</noscript>
       <input type="hidden" name="website" defaultValue="" />
       {error ? (
         <p className={styles.error} id="admin-login-error" role="alert">

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-function createContentSecurityPolicy(nonce: string): string {
+function createContentSecurityPolicy(nonce: string, publicChoice: boolean): string {
   const directives = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
@@ -10,7 +10,7 @@ function createContentSecurityPolicy(nonce: string): string {
     "connect-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
+    publicChoice ? "form-action 'self' https: http:" : "form-action 'self'",
     "frame-ancestors 'none'",
     "manifest-src 'self'",
   ];
@@ -20,7 +20,8 @@ function createContentSecurityPolicy(nonce: string): string {
 
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const contentSecurityPolicy = createContentSecurityPolicy(nonce);
+  const publicChoice = request.nextUrl.pathname.startsWith("/s/");
+  const contentSecurityPolicy = createContentSecurityPolicy(nonce, publicChoice);
   const requestHeaders = new Headers(request.headers);
 
   requestHeaders.set("x-nonce", nonce);
@@ -28,13 +29,8 @@ export function proxy(request: NextRequest) {
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", contentSecurityPolicy);
-  if (
-    request.nextUrl.pathname !== "/robots.txt" &&
-    request.nextUrl.pathname !== "/sitemap.xml"
-  ) {
-    response.headers.set("Cache-Control", "private, no-store, max-age=0");
-  }
-
+  response.headers.set("Cache-Control", "private, no-store, max-age=0");
+  if (publicChoice) response.headers.set("Referrer-Policy", "same-origin");
   return response;
 }
 

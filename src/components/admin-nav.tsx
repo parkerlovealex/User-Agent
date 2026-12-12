@@ -1,0 +1,32 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { LayoutDashboard, Link2, Rows3, Monitor, Settings2 } from "lucide-react";
+const nav = [
+  { path: "/admin", label: "Dashboard", icon: LayoutDashboard },
+  { path: "/admin/smartlinks", label: "Smartlinks", icon: Link2 },
+  { path: "/admin/records", label: "Visits", icon: Rows3 },
+  { path: "/admin/devices", label: "Devices", icon: Monitor },
+  { path: "/admin/settings", label: "Settings", icon: Settings2 },
+] as const;
+export function AdminNav() {
+  const current = usePathname();
+  return (
+    <nav aria-label="Main navigation">
+      {nav.map(({ path, label, icon: Icon }) => (
+        <Link
+          aria-current={
+            (path === "/admin" ? current === path : current.startsWith(path))
+              ? "page"
+              : undefined
+          }
+          key={path}
+          href={path}
+        >
+          <Icon size={18} aria-hidden />
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}

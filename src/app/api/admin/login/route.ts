@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { readBoundedJson } from "@/lib/tool-dns";
+import { readBoundedJson } from "@/lib/request-body";
 import {
   ADMIN_COOKIE_NAME,
   adminCookieOptions,

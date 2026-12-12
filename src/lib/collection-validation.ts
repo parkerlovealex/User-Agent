@@ -1,171 +1,182 @@
-import type {
-  ClientHintBrand,
-  ClientHints,
-  CollectionPayload,
-} from "./collection-types";
-
-import { isPublicPagePath } from "./public-paths";
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+import type { ClientHintBrand, ClientHints } from "./collection-types";
+import { isObject, onlyKeys } from "./validation";
+export const metrics = {
+  memory: [0.125, 1024, false],
+  cores: [1, 4096, true],
+  touch: [0, 1024, true],
+  screenWidth: [0, 131072, true],
+  screenHeight: [0, 131072, true],
+  availableWidth: [0, 131072, true],
+  availableHeight: [0, 131072, true],
+  viewportWidth: [0, 131072, true],
+  viewportHeight: [0, 131072, true],
+  dpr: [0.01, 128, false],
+  depth: [1, 256, true],
+} as const;
+type Metric = keyof typeof metrics;
+export type Observations = Record<Metric, number | null> & {
+  ua: string | null;
+  platform: string | null;
+  orientation: string | null;
+  brave: boolean | null;
+  hints: ClientHints | null;
+  webdriver?: boolean | null;
+  headless?: boolean | null;
+  webgl?: string | null;
+  language?: string | null;
+  timezone?: string | null;
+  apis?: string[];
+  timezoneOffset?: number | null;
+};
+const hintStrings = {
+  platform: 64,
+  platformVersion: 64,
+  model: 160,
+  architecture: 32,
+  bitness: 8,
+} as const;
+function text(value: unknown, limit: number): string | null {
+  if (value == null || value === "") return null;
+  if (
+    typeof value !== "string" ||
+    value.length > limit ||
+    /[\p{Cc}\p{Cs}]/u.test(value)
+  )
+    throw new Error("Invalid text.");
+  return value.trim() || null;
 }
-
-function boundedText(value: unknown, limit: number): string | null {
-  if (typeof value !== "string") return null;
-  const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, "").trim();
-  return cleaned ? cleaned.slice(0, limit) : null;
+function bool(value: unknown) {
+  if (value == null) return null;
+  if (typeof value !== "boolean") throw new Error("Invalid boolean.");
+  return value;
 }
-
-function dimension(value: unknown): number | null {
-  if (value === null || value === undefined) return null;
-  if (typeof value !== "number" || !Number.isInteger(value)) return null;
-  return value >= 0 && value <= 10000 ? value : null;
-}
-
-function validDimensionInput(value: unknown): boolean {
-  return value === null || value === undefined || dimension(value) !== null;
-}
-
-function normalizePath(value: unknown): string | null {
-  if (typeof value !== "string" || value.length > 512) return null;
-  const path = boundedText(value, 512);
-  if (!path || !path.startsWith("/") || path.startsWith("//")) return null;
-  if (path.includes("\\") || path.includes("?") || path.includes("#")) return null;
-  return isPublicPagePath(path) ? path : null;
-}
-
-function normalizeReferrer(value: unknown, request: Request): string | null {
-  const referrer = boundedText(value, 2048);
-  if (!referrer) return null;
-
-  try {
-    const url = new URL(referrer);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    if (url.host === request.headers.get("host")) {
-      return isPublicPagePath(url.pathname) ? `${url.origin}${url.pathname}` : null;
-    }
-    return url.origin.slice(0, 2048);
-  } catch {
-    return null;
-  }
-}
-
-function sanitizeBrands(value: unknown): ClientHintBrand[] {
-  if (!Array.isArray(value)) return [];
-  return value.slice(0, 8).flatMap((item) => {
-    if (!isRecord(item)) return [];
-    const brand = boundedText(item.brand, 64);
-    const version = boundedText(item.version, 32);
-    return brand && version ? [{ brand, version }] : [];
+function brands(value: unknown): ClientHintBrand[] {
+  if (value == null) return [];
+  if (!Array.isArray(value) || value.length > 12) throw new Error("Invalid brands.");
+  return value.map((item) => {
+    if (!isObject(item) || !onlyKeys(item, ["brand", "version"]))
+      throw new Error("Invalid brand.");
+    const brand = text(item.brand, 64),
+      version = text(item.version, 32);
+    if (!brand || !version) throw new Error("Invalid brand.");
+    return { brand, version };
   });
 }
-
-function sanitizeClientHints(value: unknown): ClientHints | null {
-  if (!isRecord(value)) return null;
-
-  return {
-    brands: sanitizeBrands(value.brands),
-    fullVersionList: sanitizeBrands(value.fullVersionList),
-    mobile: typeof value.mobile === "boolean" ? value.mobile : null,
-    platform: boundedText(value.platform, 64),
-    architecture: boundedText(value.architecture, 32),
-    bitness: boundedText(value.bitness, 8),
-    model: boundedText(value.model, 100),
-    platformVersion: boundedText(value.platformVersion, 32),
-    wow64: typeof value.wow64 === "boolean" ? value.wow64 : null,
-  };
-}
-
-async function readLimitedBody(request: Request): Promise<string | null> {
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const chunks: Uint8Array[] = [];
-  let totalBytes = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done || !value) break;
-    totalBytes += value.byteLength;
-    if (totalBytes > 12000) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-
-  const combined = new Uint8Array(totalBytes);
-  let offset = 0;
-  for (const chunk of chunks) {
-    combined.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(combined);
-}
-
-function hasAllowedKeys(parsed: Record<string, unknown>): boolean {
-  const allowed = new Set([
-    "eventId",
-    "path",
-    "referrer",
-    "language",
-    "timezone",
-    "screenWidth",
-    "screenHeight",
-    "clientHints",
-    "honeypot",
-  ]);
-  return Object.keys(parsed).every((key) => allowed.has(key));
-}
-
-function buildCollectionPayload(
-  parsed: Record<string, unknown>,
-  request: Request,
-): CollectionPayload | null {
-  if (typeof parsed.honeypot !== "string" || parsed.honeypot.length > 0) return null;
-  if (!validDimensionInput(parsed.screenWidth)) return null;
-  if (!validDimensionInput(parsed.screenHeight)) return null;
-
-  const eventId = parsed.eventId;
-  const path = normalizePath(parsed.path);
+function clientHints(value: unknown): ClientHints | null {
+  if (value == null) return null;
   if (
-    typeof eventId !== "string" ||
-    eventId.length !== 36 ||
-    !UUID_PATTERN.test(eventId) ||
-    !path
-  ) {
-    return null;
-  }
-
+    !isObject(value) ||
+    !onlyKeys(value, [
+      ...Object.keys(hintStrings),
+      "brands",
+      "fullVersionList",
+      "formFactors",
+      "wow64",
+      "mobile",
+    ])
+  )
+    throw new Error("Invalid hints.");
+  const forms = value.formFactors ?? [];
+  if (
+    !Array.isArray(forms) ||
+    forms.length > 8 ||
+    forms.some((f) => typeof f !== "string" || !/^[a-zA-Z -]{1,32}$/.test(f))
+  )
+    throw new Error("Invalid form factors.");
   return {
-    eventId,
-    path,
-    referrer: normalizeReferrer(parsed.referrer, request),
-    language: boundedText(parsed.language, 35),
-    timezone: boundedText(parsed.timezone, 80),
-    screenWidth: dimension(parsed.screenWidth),
-    screenHeight: dimension(parsed.screenHeight),
-    clientHints: sanitizeClientHints(parsed.clientHints),
+    formFactors: forms,
+    platform: text(value.platform, 64),
+    platformVersion: text(value.platformVersion, 64),
+    model: text(value.model, 160),
+    architecture: text(value.architecture, 32),
+    bitness: text(value.bitness, 8),
+    brands: brands(value.brands),
+    fullVersionList: brands(value.fullVersionList),
+    mobile: bool(value.mobile),
+    wow64: bool(value.wow64),
   };
 }
-
-export async function parseCollectionPayload(
-  request: Request,
-): Promise<CollectionPayload | null> {
-  const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (contentLength > 12000) return null;
-
-  const rawBody = await readLimitedBody(request);
-  if (!rawBody) return null;
-
-  let parsed: unknown;
+export function normalizeObservations(input: unknown): Observations | null {
+  if (
+    !isObject(input) ||
+    !onlyKeys(input, [
+      ...Object.keys(metrics),
+      "ua",
+      "platform",
+      "orientation",
+      "brave",
+      "hints",
+      "webdriver",
+      "headless",
+      "webgl",
+      "language",
+      "timezone",
+      "timezoneOffset",
+      "apis",
+    ])
+  )
+    return null;
   try {
-    parsed = JSON.parse(rawBody);
+    const numbers = {} as Record<Metric, number | null>;
+    for (const key of Object.keys(metrics) as Metric[]) {
+      const value = input[key];
+      const [min, max, integer] = metrics[key];
+      if (value == null) {
+        numbers[key] = null;
+        continue;
+      }
+      if (
+        typeof value !== "number" ||
+        !Number.isFinite(value) ||
+        value < min ||
+        value > max ||
+        (integer && !Number.isInteger(value)) ||
+        (key === "memory" && !Number.isInteger(Math.log2(value)))
+      )
+        return null;
+      numbers[key] = value;
+    }
+    const orientation = text(input.orientation, 32);
+    if (orientation && !/^(portrait|landscape)-(primary|secondary)$/.test(orientation))
+      return null;
+    const apis = input.apis ?? [];
+    if (
+      !Array.isArray(apis) ||
+      apis.length > 16 ||
+      apis.some(
+        (item) =>
+          typeof item !== "string" ||
+          !["canvas", "webgl", "Intl", "storage", "touch", "connection"].includes(item),
+      )
+    )
+      return null;
+    const offset = input.timezoneOffset ?? null;
+    if (
+      offset !== null &&
+      (typeof offset !== "number" ||
+        !Number.isInteger(offset) ||
+        Math.abs(offset) > 840)
+    )
+      return null;
+    const language = text(input.language, 80);
+    if (language && !/^[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*$/.test(language))
+      return null;
+    return {
+      ...numbers,
+      ua: text(input.ua, 8192),
+      platform: text(input.platform, 80),
+      orientation,
+      brave: bool(input.brave),
+      hints: clientHints(input.hints),
+      webdriver: bool(input.webdriver),
+      headless: bool(input.headless),
+      webgl: text(input.webgl, 240),
+      language,
+      timezone: text(input.timezone, 120),
+      timezoneOffset: offset,
+      apis: [...new Set(apis as string[])],
+    };
   } catch {
     return null;
   }
-  if (!isRecord(parsed) || !hasAllowedKeys(parsed)) return null;
-  return buildCollectionPayload(parsed, request);
 }

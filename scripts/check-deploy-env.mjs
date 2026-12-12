@@ -46,25 +46,30 @@ validateUrl(
     url.hostname.includes("-pooler.") &&
     ["require", "verify-ca", "verify-full"].includes(url.searchParams.get("sslmode")),
 );
-if (env.NEXT_PUBLIC_DISAGREE_REDIRECT_URL)
-  validateUrl(
-    "NEXT_PUBLIC_DISAGREE_REDIRECT_URL",
-    (url) => url.protocol === "https:" && !url.username && !url.password,
-  );
-if (env.ADMIN_EMAIL?.trim().toLowerCase() !== "karn.sudipto@gmail.com")
-  failures.push("ADMIN_EMAIL: use the approved owner account.");
+if (env.MIGRATION_DATABASE_URL)
+  validateUrl("MIGRATION_DATABASE_URL", (url) => {
+    const app = new URL(env.DATABASE_URL);
+    return (
+      ["postgresql:", "postgres:"].includes(url.protocol) &&
+      !!url.username &&
+      !!url.password &&
+      url.hostname === app.hostname.replace("-pooler.", ".") &&
+      url.pathname === app.pathname &&
+      ["require", "verify-ca", "verify-full"].includes(url.searchParams.get("sslmode"))
+    );
+  });
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.ADMIN_EMAIL?.trim() ?? ""))
+  failures.push("ADMIN_EMAIL: configure the owner account.");
 const password = env.ADMIN_PASSWORD ?? "";
 if (password.length < 16 || password.length > 256 || placeholder.test(password))
   failures.push("ADMIN_PASSWORD: configure a unique password of 16–256 characters.");
 if (env.PLAYWRIGHT_LOCAL_HTTP)
   failures.push("PLAYWRIGHT_LOCAL_HTTP: unset outside local tests.");
-if (!["0", "1"].includes(env.IP_ENRICHMENT_ENABLED ?? "0"))
-  failures.push("IP_ENRICHMENT_ENABLED: must be 0 or 1.");
 if (failures.length) {
   process.stderr.write(failures.join("\n") + "\n");
   process.exitCode = 1;
 } else {
   process.stdout.write(
-    "Deployment environment shape checks passed. Live credentials, region, provider terms and deployment remain unverified.\n",
+    "Deployment environment shape checks passed. Verify live credentials during deployment.\n",
   );
 }

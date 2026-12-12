@@ -1,121 +1,32 @@
-import { NextResponse } from "next/server";
 import { isAuthorizedCron } from "@/lib/cron-security";
-import { getDatabase, type DatabaseClient } from "@/lib/database";
-
-export const runtime = "nodejs";
+import { getDatabase } from "@/lib/database";
+import { issue } from "@/lib/http";
 export const dynamic = "force-dynamic";
-export const maxDuration = 10;
-
-type CountRow = { count: number | string };
-
-function deletedCount(rows: CountRow[]): number {
-  return Number(rows[0]?.count ?? 0);
-}
-
-async function deleteExpiredPageViews(sql: DatabaseClient): Promise<number> {
-  const rows = (await sql`
-    WITH deleted AS (
-      DELETE FROM page_views WHERE expires_at <= NOW() RETURNING 1
-    )
-    SELECT COUNT(*)::int AS count FROM deleted
-  `) as CountRow[];
-  return deletedCount(rows);
-}
-
-async function deleteExpiredConsents(sql: DatabaseClient): Promise<number> {
-  const rows = (await sql`
-    WITH deleted AS (
-      DELETE FROM consent_records WHERE expires_at <= NOW() RETURNING 1
-    )
-    SELECT COUNT(*)::int AS count FROM deleted
-  `) as CountRow[];
-  return deletedCount(rows);
-}
-
-async function deleteExpiredSessions(sql: DatabaseClient): Promise<number> {
-  const rows = (await sql`
-    WITH deleted AS (
-      DELETE FROM visitor_sessions WHERE expires_at <= NOW() RETURNING 1
-    )
-    SELECT COUNT(*)::int AS count FROM deleted
-  `) as CountRow[];
-  return deletedCount(rows);
-}
-
-async function deleteExpiredIpCache(sql: DatabaseClient): Promise<number> {
-  const rows = (await sql`
-    WITH deleted AS (
-      DELETE FROM ip_intelligence_cache WHERE expires_at <= NOW() RETURNING 1
-    )
-    SELECT COUNT(*)::int AS count FROM deleted
-  `) as CountRow[];
-  return deletedCount(rows);
-}
-
-async function deleteExpiredRateLimits(sql: DatabaseClient): Promise<number> {
-  const rows = (await sql`
-    WITH deleted AS (
-      DELETE FROM rate_limit_buckets WHERE expires_at <= NOW() RETURNING 1
-    )
-    SELECT COUNT(*)::int AS count FROM deleted
-  `) as CountRow[];
-  return deletedCount(rows);
-}
-
-async function deleteExpiredAdminSessions(sql: DatabaseClient): Promise<number> {
-  const rows = (await sql`
-    WITH deleted AS (
-      DELETE FROM admin_sessions WHERE expires_at <= NOW() RETURNING 1
-    )
-    SELECT COUNT(*)::int AS count FROM deleted
-  `) as CountRow[];
-  return deletedCount(rows);
-}
-
-async function deleteExpiredAdminAudit(sql: DatabaseClient): Promise<number> {
-  const rows = (await sql`
-    WITH deleted AS (
-      DELETE FROM admin_audit_events WHERE expires_at <= NOW() RETURNING 1
-    )
-    SELECT COUNT(*)::int AS count FROM deleted
-  `) as CountRow[];
-  return deletedCount(rows);
-}
-
-async function deleteExpiredRecords(sql: DatabaseClient) {
-  const pageViews = await deleteExpiredPageViews(sql);
-  const consentRecords = await deleteExpiredConsents(sql);
-  const sessions = await deleteExpiredSessions(sql);
-  const ipCacheEntries = await deleteExpiredIpCache(sql);
-  const rateLimitBuckets = await deleteExpiredRateLimits(sql);
-  const adminSessions = await deleteExpiredAdminSessions(sql);
-  const adminAuditEvents = await deleteExpiredAdminAudit(sql);
-  return {
-    pageViews,
-    consentRecords,
-    sessions,
-    ipCacheEntries,
-    rateLimitBuckets,
-    adminSessions,
-    adminAuditEvents,
-  };
-}
-
+export const maxDuration = 60;
 export async function GET(request: Request) {
-  if (!isAuthorizedCron(request)) {
-    return NextResponse.json(
-      { error: "Unauthorized." },
-      { status: 401, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-
+  if (!isAuthorizedCron(request)) return issue("Unauthorized.", 401);
+  const tables = [
+    "smartlink_clicks",
+    "smartlink_security_counts",
+    "rate_limit_buckets",
+    "admin_sessions",
+    "admin_audit_events",
+  ];
   try {
-    const deleted = await deleteExpiredRecords(getDatabase());
-    return NextResponse.json({ deleted }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
-    return NextResponse.json(
-      { error: "Retention cleanup failed." },
-      { status: 503, headers: { "Cache-Control": "no-store" } },
+    const sql = getDatabase();
+    const result = await sql.transaction([
+      ...tables.map((t) =>
+        sql.query(
+          `WITH removed AS (DELETE FROM ${t} WHERE expires_at<=now() RETURNING 1) SELECT count(*)::int AS count FROM removed`,
+        ),
+      ),
+      sql`SELECT public.purge_retired_checker_data()`,
+    ]);
+    return Response.json(
+      { deleted: Object.fromEntries(tables.map((t, i) => [t, result[i][0].count])) },
+      { headers: { "Cache-Control": "no-store" } },
     );
+  } catch {
+    return issue("Retention cleanup failed.", 503);
   }
 }

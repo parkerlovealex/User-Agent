@@ -1,88 +1,64 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { parseCollectionPayload } from "@/lib/collection-validation";
-import type { CollectionPayload } from "@/lib/collection-types";
-import {
-  CONSENT_COOKIE_NAME,
-  CONSENT_SIGNATURE_COOKIE_NAME,
-  SESSION_COOKIE_NAME,
-  SESSION_MAX_AGE,
-  hasValidConsent,
-  isSameOrigin,
-  shouldUseSecureCookies,
-} from "@/lib/request-security";
-import {
-  collectVisitor,
-  CollectionError,
-  readUnrecordedVisit,
-} from "@/lib/visitor-collection";
+import { isSameOrigin, getClientIp } from "@/lib/request-security";
+import { activePolicy, recordRejection, saveClick } from "@/lib/collection";
+import { verifyOpening } from "@/lib/opening";
+import { issue, jsonInput } from "@/lib/http";
+import { isObject } from "@/lib/validation";
+import { normalizeObservations } from "@/lib/collection-validation";
+import { allowCollectionRequest } from "@/lib/rate-limit";
+import { getDatabase } from "@/lib/database";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-export const maxDuration = 10;
-
-function errorResponse(message: string, status: number) {
-  return NextResponse.json(
-    { error: message },
-    { status, headers: { "Cache-Control": "no-store" } },
-  );
-}
-
-function hasJsonContentType(request: NextRequest): boolean {
-  const contentType = request.headers.get("content-type")?.split(";")[0].trim();
-  return contentType?.toLowerCase() === "application/json";
-}
-
-async function readPayload(request: NextRequest): Promise<CollectionPayload | null> {
-  try {
-    return await parseCollectionPayload(request);
-  } catch {
-    return null;
-  }
-}
-
-function successResponse(
-  result: Awaited<ReturnType<typeof collectVisitor>>,
-  request: Request,
-) {
-  const response = NextResponse.json(result.result);
-  response.cookies.set(SESSION_COOKIE_NAME, result.sessionToken, {
-    httpOnly: true,
-    secure: shouldUseSecureCookies(request),
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_MAX_AGE,
-  });
-  response.headers.set("Cache-Control", "no-store");
-  return response;
-}
-
-export async function POST(request: NextRequest) {
-  if (
-    !hasValidConsent(
-      request.cookies.get(CONSENT_COOKIE_NAME)?.value,
-      request.cookies.get(CONSENT_SIGNATURE_COOKIE_NAME)?.value,
-      request.cookies.get(SESSION_COOKIE_NAME)?.value,
+function headersWithinLimits(headers: Headers) {
+  for (const [name, value] of headers) {
+    if (name === "user-agent" && value.length > 8192) return false;
+    if (
+      (name.startsWith("sec-ch-ua") || name === "accept-language") &&
+      value.length > 2048
     )
-  ) {
-    return errorResponse("Consent is required before collection.", 403);
+      return false;
   }
-  if (!isSameOrigin(request)) return errorResponse("Request origin rejected.", 403);
-  if (!hasJsonContentType(request)) {
-    return errorResponse("JSON content type is required.", 415);
-  }
-
-  const payload = await readPayload(request);
-  if (!payload) return errorResponse("Invalid collection payload.", 400);
-
+  return true;
+}
+export async function POST(request: Request) {
+  if (!isSameOrigin(request)) return issue("Request origin rejected.", 403);
   try {
-    return successResponse(await collectVisitor(request, payload), request);
-  } catch (error) {
-    if (error instanceof CollectionError) {
-      return errorResponse(error.message, error.status);
+    const ip = getClientIp(request.headers);
+    if (!(await allowCollectionRequest(getDatabase(), ip)))
+      return issue("Collection rate exceeded.", 429);
+    const grant = verifyOpening(request.headers.get("x-smartlink-consent"), "accepted");
+    if (!grant) {
+      await recordRejection("invalid_token");
+      return issue("This opening requires valid consent.", 403);
     }
-    return NextResponse.json(await readUnrecordedVisit(request, payload), {
-      status: 503,
-      headers: { "Cache-Control": "no-store" },
-    });
+    const policy = await activePolicy(grant);
+    if (!policy) return issue("Collection is unavailable for this opening.", 409);
+    if (!policy.pending) {
+      await recordRejection("invalid_token");
+      return issue("This opening has already been used.", 409);
+    }
+    const input = await jsonInput(request, 32768);
+    if (input instanceof Response) {
+      await recordRejection("invalid_payload", grant);
+      return input;
+    }
+    const data = normalizeObservations(input.value);
+    if (!isObject(input.value) || !data || !headersWithinLimits(request.headers)) {
+      await recordRejection("invalid_payload", grant);
+      return issue("Invalid device fields.", 400);
+    }
+    const redirect = await saveClick(
+      grant,
+      policy,
+      request.headers,
+      data,
+      input.value,
+      ip,
+    );
+    if (!redirect) return issue("This visit could not be processed.", 409);
+    return Response.json(
+      { redirect },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  } catch {
+    return issue("Collection is unavailable.", 503);
   }
 }
