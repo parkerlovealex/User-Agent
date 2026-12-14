@@ -1,4 +1,4 @@
-# CPA Smartlink Device Intelligence 2.3.0
+# CPA Smartlink Device Intelligence 2.3.1
 
 A public User-Agent/IP checker and account-free URL shortener backed by a private, single-owner Smartlink intelligence console. The homepage shows only the current request's User-Agent and a trusted Vercel IP when available; it does not persist either value or run device probes. Visitors can create root-domain short URLs and review the destination before choosing whether to share device information. The owner can manage both public and administrator-created links, review abuse reports, inspect accepted visits, export records and delete them.
 
@@ -38,7 +38,7 @@ The three `ADMIN_` variables define the initial administrator. There is no regis
 
 Use `npm run db:migrate` with a direct connection capable of applying DDL. It serializes installers, skips recorded migrations and commits each file and ledger entry together. It creates the singleton settings row with a 90-day retention period on new installs and when adding Smartlinks to a database at 0002. There are no demo visits or links to import.
 
-All historical migrations `0001–0006` are unchanged. Migration `0007_public_shortener` adds public-link source classification, canonical case-insensitive slugs, atomic internal numbering, abuse reports and audit fields. Migration `0006_advanced_device_intelligence` from the audited 2.2.0 baseline adds consented advanced observations, Vercel request metadata, Fingerprint v2 shadow fields and versioned trust evidence. Existing settings and visit expiry values are preserved. Historical visits are not backfilled with inferred signals or Fingerprint v2 values; legacy trust scores are labelled `trust-v1-legacy`. The runner applies only missing migrations and records each migration with its ledger entry in one transaction. See [database operations](db/README.md) for upgrade checks, roles and cleanup.
+All historical migrations `0001–0007` are unchanged from 2.3.0. Migration `0008_custom_alias_alphanumeric` relaxes only the custom-alias CHECK to `[A-Za-z0-9]{4,7}`; automatic slugs retain the exact restricted alphabet and uppercase/lowercase/digit requirement. It does not change consent content or settings revision. The preceding migration `0007_public_shortener` adds public-link source classification, canonical case-insensitive slugs, atomic internal numbering, abuse reports and audit fields. Migration `0006_advanced_device_intelligence` from the audited 2.2.0 baseline adds consented advanced observations, Vercel request metadata, Fingerprint v2 shadow fields and versioned trust evidence. Existing settings and visit expiry values are preserved. Historical visits are not backfilled with inferred signals or Fingerprint v2 values; legacy trust scores are labelled `trust-v1-legacy`. The runner applies only missing migrations and records each migration with its ledger entry in one transaction. See [database operations](db/README.md) for upgrade checks, roles and cleanup.
 
 ### First Smartlink
 
@@ -51,7 +51,7 @@ All historical migrations `0001–0006` are unchanged. Migration `0007_public_sh
 
 The homepage (`/`) is public and requires no account. It displays the request User-Agent and, only when Vercel provides a valid trusted `x-vercel-forwarded-for` header, the client IP. The values are rendered in the response only; no homepage visit or intelligence record is written. The route and API responses use `private, no-store` caching.
 
-The public shortener accepts HTTP and HTTPS destinations only. It rejects malformed URLs, embedded credentials, localhost, local hostnames, private and link-local IP literals, and known metadata hostnames. The server never fetches a submitted destination. Automatic slugs are exactly four characters from `34679CdfHjKmnPrUvWxY`, with at least one uppercase letter, one lowercase letter and one digit. The 67,200-code theoretical pool is monitored in the admin dashboard. Custom aliases are 4–7 characters from the same whitelist; case-insensitive uniqueness is enforced by a database-generated canonical slug and unique index. Reserved routes are rejected.
+The public shortener accepts HTTP and HTTPS destinations only. It rejects malformed URLs, embedded credentials, localhost, local hostnames, private and link-local IP literals, and known metadata hostnames. The server never fetches a submitted destination. Automatic slugs are exactly four characters from `34679CdfHjKmnPrUvWxY`, with at least one uppercase letter, one lowercase letter and one digit. The 67,200-code theoretical pool is monitored in the admin dashboard. Custom aliases accept 4–7 ASCII letters or numbers (`[A-Za-z0-9]`); reserved routes are rejected. Case-insensitive uniqueness is enforced by a database-generated canonical slug and unique index. Automatic slugs continue to use only the restricted alphabet and character-class rules above.
 
 The availability endpoint is debounced by the client, rate-limited by hashed trusted IP buckets, returns only a boolean and never reveals an existing destination or owner. The create endpoint rechecks the alias and relies on database uniqueness for concurrency. Public short URLs use `/{slug}`. Existing administrator-created `/s/{slug}` links remain valid. New public links receive internal `Link N` names from a PostgreSQL sequence; names are not returned by public APIs or displayed on public pages. The sequence never reuses deleted values.
 
@@ -192,11 +192,11 @@ On systems with Google Chrome and Microsoft Edge installed, omit the project lis
 - [2.2.0 privacy and signal catalog](PRIVACY_AND_SIGNAL_CATALOG_2.2.0.md)
 - [2.2.0 security notes](SECURITY_NOTES_2.2.0.md)
 - [2.2.0 upgrade instructions](UPGRADE_2.1.0_TO_2.2.0.md)
-- [2.3.0 changelog](CHANGELOG_2.3.0.md)
-- [2.3.0 completion report](COMPLETION_REPORT_2.3.0.md)
-- [2.3.0 test report](TEST_REPORT_2.3.0.md)
+- [2.3.1 changelog](CHANGELOG_2.3.1.md)
+- [2.3.1 completion report](COMPLETION_REPORT_2.3.1.md)
+- [2.3.1 test report](TEST_REPORT_2.3.1.md)
+- [2.3.1 security notes](SECURITY_NOTES_2.3.1.md)
+- [2.3.0 to 2.3.1 upgrade instructions](UPGRADE_2.3.0_TO_2.3.1.md)
 - [2.3.0 privacy and signal catalog](PRIVACY_AND_SIGNAL_CATALOG_2.3.0.md)
-- [2.3.0 security notes](SECURITY_NOTES_2.3.0.md)
-- [2.3.0 upgrade instructions](UPGRADE_2.2.0_TO_2.3.0.md)
 - [SHA-256 file manifest](SHA256SUMS.txt)
 - [Master progress checkpoint](MASTER_PROGRESS.md)
