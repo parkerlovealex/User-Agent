@@ -38,7 +38,7 @@ export default defineConfig({
   expect: { timeout: 10000 },
   use: { baseURL, actionTimeout: 12000, viewport: { width: 1280, height: 800 } },
   projects: [
-    { name: "logic", testMatch: /(device|shortener)\.spec\.ts/ },
+    { name: "logic", testMatch: /(device|shortener|nexora-echo)\.spec\.ts/ },
     { name: "setup", testMatch: /setup\.spec\.ts/ },
     {
       name: "database",
