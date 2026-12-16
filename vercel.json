@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": [
+    "sin1"
+  ],
+  "crons": [
+    {
+      "path": "/api/maintenance/retention",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/maintenance/security",
+      "schedule": "30 3 * * *"
+    }
+  ]
+}
