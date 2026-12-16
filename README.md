@@ -1,7 +1,25 @@
-# CPA Smartlink Device Intelligence 2.5.0 — Device Catalog, Research & Signal Review
-> Audit candidate; no production migration or deployment was performed. Stage 1 retains the owner-accepted deep UA parser, 30-field catalog and typed-route correction. Stage 2 queue/cache/review infrastructure and Stage 3 hardware signal consistency/conflict review are included; automatic research is currently paused because the configured Wikipedia REST endpoints are disallowed by robots.txt. See `STAGE_2_SOURCE_REVIEW_2.5.0.md`, `COMPLETION_REPORT_2.5.0.md`, `TEST_REPORT_2.5.0.md` and `STAGE_2_PLAN_2.5.0.md`. Upgrade procedure: `UPGRADE_2.4.0_TO_2.5.0.md`.
+# CPA Smartlink Device Intelligence 2.6.0 — Device Catalog, Research & Signal Review
+> Audit candidate built from the owner-audited 2.5.0 final package. Includes the 30-field catalog, research queue, Wikipedia retention, official Wikidata exact-model lookup, a pilot-derived API-Anything-compatible GSMArena adapter, and Stage 3 hardware-signal conflict review. All external findings remain candidate-grade. No production migration or deployment was performed.
 
-## 2.5.0 Stage 1 scope
+## 2.6.0 research adapters
+
+- **Wikipedia** remains configured as a secondary public reference. Its MediaWiki REST paths are checked against current robots.txt before every source run; a disallowed path blocks the source without a request.
+- **Wikidata** uses the official Query Service and exact model-number property `P13351`. It records QID/source URL, structured-data revision date when available, CC0 license, and only explicit manufacturer, GPU, RAM, storage, display-resolution and commercialization-date values. Ambiguous QIDs and unknown units produce no candidate.
+- **GSMArena** uses the supplied 2026-12-16 API-Anything pilot's tier-1 GET and HTML extraction recipe (`#specs-list tr`, `td.nfo@data-spec`). The original local HAR/spec was not uploaded; the bundled operation file is reconstructed from the documented pilot shape. The app executes the same fixed request/recipe through its SSRF-safe fetcher rather than shelling out to `npx`.
+- GSMArena slug discovery is not guessed: Wikidata's exact-model item may supply `P4723` (GSMArena phone ID), which becomes `model-<id>`. The fetched page must independently contain the exact model code in its `models` row.
+- GSMArena ships enabled under owner approval with 15-second minimum pacing, 4 requests/hour and 8/day. The first device-page request still requires a fresh successful robots.txt check; a denial, excessive Crawl-delay or termination automatically blocks the source.
+- Research is serial, maximum three catalog model codes per run and 42 seconds per worker. GSMArena is limited to 15 seconds between requests, four/hour and eight/day; Wikidata is limited to 10 seconds between requests, ten/hour and 30/day. Each source has independent positive/negative cache, robots policy cache, retries and `Retry-After` handling.
+- Every redirect hop is fixed-host/path checked, DNS-resolved to public IPs and pinned. Robots denial, 403, rate limit, challenge or termination does not trigger browser fallback or an alternate host.
+- GSMArena source date is populated only from HTTP `Last-Modified`; it remains empty when absent. GSMArena license is not asserted. No value is promoted to verified automatically.
+- Migrations 0014–0015 add robots-policy cache, hourly budgets, source-target mapping and owner-approved GSMArena activation. Migrations 0011–0015 are forward-only.
+
+See `STAGE_2_SOURCE_REVIEW_2.6.0.md`, `API_ANYTHING_SOURCE.md`, `COMPLETION_REPORT_2.6.0.md`, `TEST_REPORT_2.6.0.md` and `UPGRADE_2.5.0_TO_2.6.0.md`.
+
+---
+
+## Historical 2.5.0 baseline
+
+## 2.5.0 historical Stage 1 scope
 
 - A consented visit creates or updates a catalog row only when an exact model-code token is present in the User-Agent.
 - All 30 requested fields are represented: 27 device data fields and three proof fields (per-field source URL/date, per-field evidence grade, and strict capture-session binding).
@@ -11,7 +29,7 @@
 - Migration `0011_device_catalog.sql` is forward-only; migrations 0001–0010 and the three-second notice remain unchanged.
 
 
-## 2.5.0 Stage 2 — research queue and source policy
+## 2.5.0 historical Stage 2 — research queue and source policy
 
 - Migration `0012_device_research_matching.sql` adds a leased/retrying queue, source registry, positive/negative cache, candidate field review and field history.
 - The only configured source is English Wikipedia's MediaWiki REST API, secondary reference only. The worker checks robots.txt before data requests; current English Wikipedia rules disallow the required `/w/rest.php/v1/` paths, so the source is automatically blocked and no research facts are fetched. No active automatic research source is currently approved.
@@ -21,7 +39,7 @@
 - robots.txt, fixed HTTPS host/path allowlist, redirect revalidation, DNS/public-IP validation and pinned outbound addresses are required. No visitor-supplied URL is fetched.
 - Admin acceptance preserves source URL/date/license and leaves the field candidate-grade. A different existing catalog value is never overwritten.
 
-## 2.5.0 Stage 3 — hardware signal consistency
+## 2.5.0 historical Stage 3 — hardware signal consistency
 
 - Repeated accepted observations are compared against source-backed GPU, CPU-core, RAM and source-reported screen catalog values.
 - Browser CPU concurrency, coarse RAM buckets, WebGL masking and screen scaling remain caveats. Visitor-only values without source URLs are not used as catalog specifications.
