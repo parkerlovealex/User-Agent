@@ -1,9 +1,41 @@
-# CPA Smartlink Device Intelligence 2.4.0 — Stage B checkpoint
-> Not production-ready. Stage A lifecycle type-audit corrections and Stage B bulk CSV/XLSX import + QR encoder/export are included. Remote URL tools, the remaining Security Center workflows, dashboard metrics, screenshots and full release verification remain outstanding. See `COMPLETION_REPORT_2.4.0.md` and `TEST_REPORT_2.4.0.md`.
+# CPA Smartlink Device Intelligence 2.5.0 — Device Catalog, Research & Signal Review
+> Audit candidate; no production migration or deployment was performed. Stage 1 retains the owner-accepted deep UA parser, 30-field catalog and typed-route correction. Stage 2 queue/cache/review infrastructure and Stage 3 hardware signal consistency/conflict review are included; automatic research is currently paused because the configured Wikipedia REST endpoints are disallowed by robots.txt. See `STAGE_2_SOURCE_REVIEW_2.5.0.md`, `COMPLETION_REPORT_2.5.0.md`, `TEST_REPORT_2.5.0.md` and `STAGE_2_PLAN_2.5.0.md`. Upgrade procedure: `UPGRADE_2.4.0_TO_2.5.0.md`.
+
+## 2.5.0 Stage 1 scope
+
+- A consented visit creates or updates a catalog row only when an exact model-code token is present in the User-Agent.
+- All 30 requested fields are represented: 27 device data fields and three proof fields (per-field source URL/date, per-field evidence grade, and strict capture-session binding).
+- Empty values remain empty. Screen resolution and logical DPI estimates are labeled derived; browser CPU/RAM/GPU signals are candidates. Model suffixes are not automatically mapped to sales regions.
+- Admin navigation adds **Device Catalog**, with Device Identity, Hardware, Display, Software, Browser UA, Social In-App UA and Proof sections.
+- Export any section or the complete catalog as JSON or CSV.
+- Migration `0011_device_catalog.sql` is forward-only; migrations 0001–0010 and the three-second notice remain unchanged.
+
+
+## 2.5.0 Stage 2 — research queue and source policy
+
+- Migration `0012_device_research_matching.sql` adds a leased/retrying queue, source registry, positive/negative cache, candidate field review and field history.
+- The only configured source is English Wikipedia's MediaWiki REST API, secondary reference only. The worker checks robots.txt before data requests; current English Wikipedia rules disallow the required `/w/rest.php/v1/` paths, so the source is automatically blocked and no research facts are fetched. No active automatic research source is currently approved.
+- Wikidata is not enabled because its Action API path is also under `/w/` and is blocked by the current robots policy. GSMArena is not scraped; it has no official API and available API services are unofficial, API-keyed and metered, with limited monthly free credits. A possible free alternative, TechAPI, uses CC BY-SA 4.0 share-alike data; it is not integrated pending owner approval of the licensing obligations.
+- The worker searches an exact model code and parses only explicit labeled infobox fields. No exact match or no explicit value means empty; no model-name or neighboring-device guesses.
+- Positive cache is 30 days; negative/empty cache is 7 days. Per-host spacing is at least 8 seconds (or a longer robots.txt Crawl-delay), one request at a time, with an 80-request daily budget and exponential retries that honor `Retry-After`.
+- robots.txt, fixed HTTPS host/path allowlist, redirect revalidation, DNS/public-IP validation and pinned outbound addresses are required. No visitor-supplied URL is fetched.
+- Admin acceptance preserves source URL/date/license and leaves the field candidate-grade. A different existing catalog value is never overwritten.
+
+## 2.5.0 Stage 3 — hardware signal consistency
+
+- Repeated accepted observations are compared against source-backed GPU, CPU-core, RAM and source-reported screen catalog values.
+- Browser CPU concurrency, coarse RAM buckets, WebGL masking and screen scaling remain caveats. Visitor-only values without source URLs are not used as catalog specifications.
+- Conflicts and corroborated signal sets appear in Admin review. At least two independent exact-compatible signals are needed for `corroborated`.
+- Signal matching never proves physical identity, auto-merges model codes or writes catalog values. Aggregated match rows expire at last-seen + 90 days.
+- Privacy and retention details: `PRIVACY_AND_SIGNAL_CATALOG_2.5.0.md`.
+
+## Research worker configuration
+
+Set `DEVICE_RESEARCH_CONTACT_URL` to a public HTTPS contact page before enabling scheduled research. If it is blank, the worker falls back to `NEXT_PUBLIC_SITE_URL`, which must also be public HTTPS. The daily cron runs at 04:00 UTC and uses the existing `CRON_SECRET`. Admins can run one bounded batch from Device Catalog → Research & signal review.
 
 A public User-Agent/IP checker and account-free URL shortener backed by a private, single-owner Smartlink intelligence console. The homepage shows only the current request's User-Agent and a trusted Vercel IP when available; it does not persist either value or run device probes. Visitors can create root-domain short URLs. A short three-second opening notice shows the destination domain and Privacy Policy; the browser reads supported observations locally during the countdown and sends them only when the countdown completes. Cancel or close before then to avoid sending the browser payload. The owner can manage both public and administrator-created links, review abuse reports, inspect full-browser and server-only visits, export records and delete them.
 
-This staged 2.4.0 checkpoint continues from the supplied 2.4.0 candidate1 archive, itself based on the verified 2.3.2 source, without replacing its Smartlink, admin or retention architecture. Stage B adds bounded resumable CSV/XLSX import jobs and local dynamic QR generation/export. Public short URLs use the same link, visit, fingerprint, trust, retention, export and admin tables as administrator-created Smartlinks. The three-second notice is an informed opt-out: the locally held browser payload is transmitted only when the countdown completes; Cancel stores a minimal cancellation row and closing the tab sends nothing. It uses Next.js App Router, strict TypeScript, React, Neon PostgreSQL and the Neon serverless driver. The intended hosting environment is Vercel. This package does not deploy itself.
+The inherited 2.4.0 baseline continues the Smartlink, admin and retention architecture from the verified 2.3.2 source without replacing those systems. Stage B adds bounded resumable CSV/XLSX import jobs and local dynamic QR generation/export. Public short URLs use the same link, visit, fingerprint, trust, retention, export and admin tables as administrator-created Smartlinks. The three-second notice is an informed opt-out: the locally held browser payload is transmitted only when the countdown completes; Cancel stores a minimal cancellation row and closing the tab sends nothing. It uses Next.js App Router, strict TypeScript, React, Neon PostgreSQL and the Neon serverless driver. The intended hosting environment is Vercel. This package does not deploy itself.
 
 ## Install and create the owner account
 
@@ -26,7 +58,8 @@ Fill the local file with development credentials for a separate Neon branch. For
 | `ADMIN_SESSION_SECRET`   | At least 32 random characters for admin session token hashes.                                                                                                   |
 | `SESSION_SECRET`         | At least 32 random characters for signed opening and collection tokens, visitor-cookie HMACs and domain-separated device HMACs. Rotation changes future fingerprints and invalidates pending tokens. |
 | `RATE_LIMIT_SECRET`      | Independent random secret of at least 32 characters for abuse counters and one-use decision markers.                                                            |
-| `CRON_SECRET`            | Independent random secret of at least 32 characters for the scheduled cleanup bearer token.                                                                     |
+| `CRON_SECRET`            | Independent random secret of at least 32 characters for scheduled maintenance bearer tokens, including device research.                                           |
+| `DEVICE_RESEARCH_CONTACT_URL` | Optional public HTTPS contact page included in the research worker User-Agent; required if `NEXT_PUBLIC_SITE_URL` is not already public HTTPS. |
 
 ```sh
 npm run db:migrate
