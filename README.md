@@ -1,5 +1,17 @@
-# CPA Smartlink Device Intelligence 2.7.1 — Universal Link Generator & Auto-Launch
-> Source-only 2.7.1 update built on the 2.7.0 package. Reconciles and enables all 16 documented Link Generator templates, repairs public template listing/short-link creation behavior, and redesigns the generator as a symmetrical icon-tile picker with selected-app fields and a compact preview/action row. Existing allowlisted URI/Android-intent short links, three-second app/destination disclosure, automatic app-launch attempt and HTTPS fallback are retained. No production migration or deployment was performed.
+# CPA Smartlink Device Intelligence 2.8.0 — Universal Link Generator & Auto-Launch
+> Source-only 2.8.0 update built on the supplied 2.7.1 final4 baseline. Expands the public Link Generator to 52 templates, adds 36 popular-app profile/content/chat/browser-handoff routes, self-contained inline SVG brand icons, category-grouped horizontal-scroll rows, a single-line horizontal category filter, a compact URL Shortener form, and forward-only migrations 0018–0019. Existing 16 templates, search, preview, Copy/Test/Use actions, three-second app-name/destination notice, automatic launch attempt, cancellation gate and safe HTTPS fallback are retained. No production migration or deployment was performed.
+
+## 2.8.0 Link Generator and shortener
+
+- The 52-template catalogue contains the original 16 templates plus 36 additions covering Snapchat, Instagram profile/post/reel, Facebook profile/post, Messenger, TikTok profile/video, X profile/post, LinkedIn profile/company, Discord user/invite, Reddit profile/community/post, Pinterest profile/pin, Signal, Viber, WhatsApp browser handoff, Netflix, Twitch, SoundCloud profile/track, Waze, Uber, Zoom, Microsoft Teams, Slack, Notion, Amazon and Steam app/profile.
+- The category filter is one non-wrapping horizontal-scroll row. With All selected, each populated category is shown as its own horizontal-scroll row of app tiles. A selected category or search narrows those rows without wrapping.
+- App brand marks are embedded inline SVGs in the project. No emoji, remote icon URL or generic letter placeholder is used for the listed app brands.
+- Each template exposes an honest status: `fallback-only` means the HTTPS route is a safe browser fallback but native app handoff has not been device-tested; `not-verified` means the app-specific handoff is not verified. No new template is labelled device-verified. Viber's native URI is marked not verified and uses the Viber website as its safe fallback.
+- Migration `0018_add_popular_app_link_templates.sql` adds 35 candidate rows; migration `0019_whatsapp_in_app_browser_link_template.sql` adds the WhatsApp click-to-chat browser handoff. The checker validates 52 source templates against 16 rows from migration 0017, 35 rows from migration 0018 and one row from migration 0019.
+- The URL Shortener no longer reserves a blank availability-status row when the custom-code field is empty, reducing the vertical gap under Destination URL.
+- App handoffs automatically show the three-second notice. HTTPS app routes use their HTTPS destination as the browser fallback; the WhatsApp handoff uses the official `wa.me/?text=` prefilled-message route and retains the original HTTPS destination as its fallback. Viber's custom URI uses the explicit `https://www.viber.com/` fallback.
+- Apply migrations with `npm run db:migrate` before serving 2.8.0. Confirm 19 migration-ledger entries and 52 enabled/published templates on a fresh database.
+
 
 ## 2.6.0 research adapters
 
@@ -27,7 +39,7 @@ See `STAGE_2_SOURCE_REVIEW_2.6.0.md`, `API_ANYTHING_SOURCE.md`, `COMPLETION_REPO
 - Admin navigation adds **Device Catalog**, with Device Identity, Hardware, Display, Software, Browser UA, Social In-App UA and Proof sections.
 - Export any section or the complete catalog as JSON or CSV.
 - Migration `0011_device_catalog.sql` is forward-only; migrations 0001–0010 and the three-second notice remain unchanged.
-- Run `npm run db:migrate` before serving 2.7.1. Migration `0017_reconcile_public_link_templates.sql` reconciles all 16 documented templates, including Telegram native URI, to enabled/publication-enabled state.
+- Run `npm run db:migrate` before serving 2.8.0. Migrations 0017–0019 reconcile the 52-template catalogue, including Telegram native URI, 35 popular-app templates and the WhatsApp click-to-chat browser handoff, to enabled/publication-enabled state.
 - Production short-link creation requires a valid canonical HTTPS `NEXT_PUBLIC_SITE_URL`, a working `DATABASE_URL`, and the configured `RATE_LIMIT_SECRET`. The API resolves the canonical origin before database writes.
 
 
@@ -296,3 +308,5 @@ Open `/tools` for browser-local URL parsing, tracking-parameter cleaning, URL-co
 ## 2.6.1 public homepage cleanup
 
 The 2.6.1 homepage keeps the live User-Agent and public IP values, the account-free shortener, and the footer Privacy Policy link while removing the owner-listed explanatory copy. The desktop request cards are balanced and the shortener form is centered; mobile remains single-column. The existing three-second public-link opening notice behavior is unchanged. See [changelog](CHANGELOG_2.6.1.md), [completion report](COMPLETION_REPORT_2.6.1.md), and [test report](TEST_REPORT_2.6.1.md).
+
+The WhatsApp browser-handoff template uses the official `https://wa.me/?text=` click-to-chat route. A user chooses a contact and sends the prefilled HTTPS link; the recipient may then open it inside WhatsApp. There is no documented route that forces an arbitrary page directly into WhatsApp's in-app browser. The template is marked fallback-only and preserves the original HTTPS destination as the website fallback.
