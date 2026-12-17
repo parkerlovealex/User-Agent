@@ -1,5 +1,15 @@
-# CPA Smartlink Device Intelligence 2.8.1 — Compact Universal Link App Drawer
-> Source-only 2.8.1 UI update built on the supplied 2.8.0-final6 baseline. The Link Generator app picker now uses compact, uniform 96px phone app-drawer tiles with 48px icons, single-line truncated labels, and horizontal scrolling per category. Per-tile Fallback/Unverified labels are removed; status remains in the selected-item details. Search, category filtering, selected form, preview, Copy/Test/Use actions, three-second app-name/destination notice, automatic launch attempt, cancellation gate, safe HTTPS fallback, and prior fixes are retained. No production migration or deployment was performed.
+# CPA Smartlink Device Intelligence 2.9.0 — TechAPI Device Research
+> 2.9.0 source-only device-catalog research update built on the supplied 2.8.1 package. The Link Generator app picker now uses compact, uniform 96px phone app-drawer tiles with 48px icons, single-line truncated labels, and horizontal scrolling per category. Per-tile Fallback/Unverified labels are removed; status remains in the selected-item details. Search, category filtering, selected form, preview, Copy/Test/Use actions, three-second app-name/destination notice, automatic launch attempt, cancellation gate, safe HTTPS fallback, and prior fixes are retained. No production migration or deployment was performed.
+
+## 2.9.0 TechAPI device-catalog research
+
+- Adds TechAPI static JSON research for smartphone variants, SoCs and GPUs. No API key or credential is required.
+- TechAPI is disabled by default. An administrator enables it at **Admin → Device catalog → Research & review → Public research sources → TechAPI → Resume**. Pause it there to stop all TechAPI fetches immediately.
+- The adapter requests only `https://gettechapi.github.io/TechAPI/v1/{device-catalog,smartphones,socs,gpus}/search.json`, validates the exact host/path, redirect, HTTP status, JSON content type, 12 MB response-size bound and collection shape, and never follows URLs supplied inside the dataset.
+- It accepts only a unique exact model-code identity field. Family/partial matches and multiple exact variants produce no candidates. Only empty catalog fields are proposed; candidate fields remain candidate-grade for manual review. Verified catalog fields are immutable to candidate review.
+- Four collection payloads (`device-catalog` identity index, smartphones, SoCs and GPUs) are cached for 30 days in `techapi_collection_cache`; stale validated cache may be used if a refresh fails. TechAPI pacing is 5 seconds minimum, six requests/hour and twelve/day. HTTP 429/5xx honours Retry-After or bounded backoff and does not replace a good cache.
+- TechAPI data is CC BY-SA 4.0. Attribution is shown in the admin research source area and privacy page; candidates retain source URL, source licence and extraction evidence. Redistributed adaptations must retain attribution and share alike.
+- Forward-only migration: `db/migrations/0020_techapi_device_research.sql`. It creates the collection cache, last-success timestamp and a disabled-by-default source row. Apply with `npm run db:migrate`; no production migration is performed by this package operation.
 
 ## 2.8.0 Link Generator and shortener
 
