@@ -1,26 +1,93 @@
-# CPA Smartlink Device Intelligence 2.9.0 — TechAPI Device Research
-> 2.9.0 source-only device-catalog research update built on the supplied 2.8.1 package. The Link Generator app picker now uses compact, uniform 96px phone app-drawer tiles with 48px icons, single-line truncated labels, and horizontal scrolling per category. Per-tile Fallback/Unverified labels are removed; status remains in the selected-item details. Search, category filtering, selected form, preview, Copy/Test/Use actions, three-second app-name/destination notice, automatic launch attempt, cancellation gate, safe HTTPS fallback, and prior fixes are retained. No production migration or deployment was performed.
+# CPA Smartlink Device Intelligence 3.0.0
 
-## 2.9.0 TechAPI device-catalog research
+3.0.0 adds paste-any-link app/content detection and an explicit, accessible visitor-choice interstitial. It is built on the supplied 2.9.0 TechAPI baseline and retains the TechAPI `ResearchSourceKey` correction and disabled-by-default setting.
 
-- Adds TechAPI static JSON research for smartphone variants, SoCs and GPUs. No API key or credential is required.
-- TechAPI is disabled by default. An administrator enables it at **Admin → Device catalog → Research & review → Public research sources → TechAPI → Resume**. Pause it there to stop all TechAPI fetches immediately.
-- The adapter requests only `https://gettechapi.github.io/TechAPI/v1/{device-catalog,smartphones,socs,gpus}/search.json`, validates the exact host/path, redirect, HTTP status, JSON content type, 12 MB response-size bound and collection shape, and never follows URLs supplied inside the dataset.
-- It accepts only a unique exact model-code identity field. Family/partial matches and multiple exact variants produce no candidates. Only empty catalog fields are proposed; candidate fields remain candidate-grade for manual review. Verified catalog fields are immutable to candidate review.
-- Four collection payloads (`device-catalog` identity index, smartphones, SoCs and GPUs) are cached for 30 days in `techapi_collection_cache`; stale validated cache may be used if a refresh fails. TechAPI pacing is 5 seconds minimum, six requests/hour and twelve/day. HTTP 429/5xx honours Retry-After or bounded backoff and does not replace a good cache.
-- TechAPI data is CC BY-SA 4.0. Attribution is shown in the admin research source area and privacy page; candidates retain source URL, source licence and extraction evidence. Redistributed adaptations must retain attribution and share alike.
-- Forward-only migration: `db/migrations/0020_techapi_device_research.sql`. It creates the collection cache, last-success timestamp and a disabled-by-default source row. Apply with `npm run db:migrate`; no production migration is performed by this package operation.
+## App/content link flow
+
+1. Paste one HTTPS app/content link into the shortener. The server safely expands recognized short hosts, strips tracking parameters, normalizes the URL and detects the app, content type and content ID.
+2. Review the detected app/content preview and canonical HTTPS destination. Correct the content type before saving, or choose Website only to disable app-specific routing.
+3. Unknown hosts remain plain canonical HTTPS links. No app, package or scheme is guessed from an unknown URL.
+4. Android routes are constructed only from the code allowlist and include a canonical HTTPS browser fallback. iOS uses the canonical HTTPS Universal Link first. No unverified iOS custom scheme is emitted.
+
+### Supported app/content registry
+
+| App | Detected content | Android route | iOS route |
+|---|---|---|---|
+| YouTube | Video, channel, playlist | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| TikTok | Video, profile, share | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Facebook | Post, video/reel, profile/page, share | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Messenger | Message/chat, share | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Instagram | Reel, post, profile | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| X | Post, profile, share | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| LinkedIn | Profile, company, post, share | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Telegram | Channel, public message, share | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| WhatsApp | Chat/message, group invite, channel, share link | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Discord | Server invite, user, channel/message | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Reddit | Post, community, profile | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Pinterest | Pin, profile, share | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Snapchat | Profile | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Signal | Share/contact link | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Viber | Chat invite | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Spotify | Track, album, playlist, artist, episode, show | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Twitch | Channel, video, clip | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| SoundCloud | Track, profile | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Netflix | Film/series title | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Google Maps | Place, directions | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Apple Maps | Place, directions | HTTPS only (no Android package) | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Waze | Navigation destination | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Uber | Ride destination | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Zoom | Meeting | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Microsoft Teams | Chat or meeting link | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Slack | Channel | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Notion | Page | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Amazon | Product | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Steam | Store app, profile | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+
+“Allowlisted app package” means the package is a static registry value, never user-supplied. Device/app availability and app-side URL handling are not guaranteed by the registry.
+
+## Safe short-link expansion
+
+Known short hosts are expanded server-side over HTTPS only. Every redirect hop is checked for credentials, redirect loops, private/loopback/link-local/metadata destinations and public DNS addresses; requests use pinned public DNS results and a strict hop limit/timeout. If expansion fails, the original canonical HTTPS link is retained and the owner sees a notice. Unknown shorteners are not fetched.
+
+## Visitor notice
+
+Every active Smartlink shows three real choices: **Open in app**, **Open in browser**, and **Cancel**. The three-second countdown only highlights the recommended app button. It never launches or navigates automatically. The app button is a real link activated by the visitor's own tap. The browser option opens the canonical HTTPS URL and remains available without JavaScript. Some in-app webviews may keep it in the same view; use the host app's menu to open it in your browser if needed. `prefers-reduced-motion` is respected.
+
+## WhatsApp naming
+
+The current feature is named **WhatsApp share link**. It identifies a share/click-to-chat link, not WhatsApp's in-app browser. Existing records are migrated to the new template key; code retains a compatibility alias for the old key.
+
+## Research basis
+
+The supplied `report.md` findings and limitations are summarized in `RESEARCH_FINDINGS_3.0.0.md`. Its referenced per-app tables were not included and its findings were not device-tested; the implementation therefore does not claim real-device verification or enable undocumented iOS scheme fallbacks.
+
+## Privacy and display rules
+
+Visitor/owner-facing UI shows the app name, content type and canonical HTTPS destination. Internal Android intent URLs, URI schemes and package identifiers are not displayed. No new analytics, tracking, secrets or API credentials were introduced.
+
+## Version and migrations
+
+- Version: 3.0.0
+- Release notes: `CHANGELOG_3.0.0.md`
+- Migration instructions: `MIGRATION_3.0.0.md`
+- Verification: `TEST_REPORT_3.0.0.md`
+- Research interpretation: `RESEARCH_FINDINGS_3.0.0.md`
+- New forward-only migrations: `0021_whatsapp_share_link_naming_and_app_links.sql` and `0022_smartlink_app_link_metadata.sql`
+- Run `npm run db:migrate` before deploying.
+- TechAPI remains disabled by default and requires no API key.
+
+---
 
 ## 2.8.0 Link Generator and shortener
 
-- The 52-template catalogue contains the original 16 templates plus 36 additions covering Snapchat, Instagram profile/post/reel, Facebook profile/post, Messenger, TikTok profile/video, X profile/post, LinkedIn profile/company, Discord user/invite, Reddit profile/community/post, Pinterest profile/pin, Signal, Viber, WhatsApp browser handoff, Netflix, Twitch, SoundCloud profile/track, Waze, Uber, Zoom, Microsoft Teams, Slack, Notion, Amazon and Steam app/profile.
+- The 52-template catalogue contains the original 16 templates plus 36 additions covering Snapchat, Instagram profile/post/reel, Facebook profile/post, Messenger, TikTok profile/video, X profile/post, LinkedIn profile/company, Discord user/invite, Reddit profile/community/post, Pinterest profile/pin, Signal, Viber, WhatsApp share link, Netflix, Twitch, SoundCloud profile/track, Waze, Uber, Zoom, Microsoft Teams, Slack, Notion, Amazon and Steam app/profile.
 - The category filter is one non-wrapping horizontal-scroll row. With All selected, each populated category is shown as its own horizontal-scroll row of app tiles. A selected category or search narrows those rows without wrapping.
 - App brand marks are embedded inline SVGs in the project. No emoji, remote icon URL or generic letter placeholder is used for the listed app brands.
 - Each template exposes an honest status: `fallback-only` means the HTTPS route is a safe browser fallback but native app handoff has not been device-tested; `not-verified` means the app-specific handoff is not verified. No new template is labelled device-verified. Viber's native URI is marked not verified and uses the Viber website as its safe fallback.
-- Migration `0018_add_popular_app_link_templates.sql` adds 35 candidate rows; migration `0019_whatsapp_in_app_browser_link_template.sql` adds the WhatsApp click-to-chat browser handoff. The checker validates 52 source templates against 16 rows from migration 0017, 35 rows from migration 0018 and one row from migration 0019.
+- Migration `0018_add_popular_app_link_templates.sql` adds 35 candidate rows; migration `0019_whatsapp_in_app_browser_link_template.sql` adds the WhatsApp click-to-chat share link. The checker validates 52 source templates against 16 rows from migration 0017, 35 rows from migration 0018 and one row from migration 0019.
 - The URL Shortener no longer reserves a blank availability-status row when the custom-code field is empty, reducing the vertical gap under Destination URL.
-- App handoffs automatically show the three-second notice. HTTPS app routes use their HTTPS destination as the browser fallback; the WhatsApp handoff uses the official `wa.me/?text=` prefilled-message route and retains the original HTTPS destination as its fallback. Viber's custom URI uses the explicit `https://www.viber.com/` fallback.
-- Apply migrations with `npm run db:migrate` before serving 2.8.0. Confirm 19 migration-ledger entries and 52 enabled/published templates on a fresh database.
+- Historical 2.8.0 behavior: app links showed a three-second notice. Version 3.0.0 supersedes the old automatic-launch behavior with three explicit visitor choices and a highlight-only countdown. WhatsApp is named as a share link, not an in-app-browser detector.
+- Historical 2.8.0 migration note: apply its migrations before serving that release. Version 3.0.0 adds migrations 0021 and 0022; the current expected migration ledger is 22 entries and the current catalogue remains 52 enabled/published templates.
 
 
 ## 2.6.0 research adapters
@@ -49,7 +116,7 @@ See `STAGE_2_SOURCE_REVIEW_2.6.0.md`, `API_ANYTHING_SOURCE.md`, `COMPLETION_REPO
 - Admin navigation adds **Device Catalog**, with Device Identity, Hardware, Display, Software, Browser UA, Social In-App UA and Proof sections.
 - Export any section or the complete catalog as JSON or CSV.
 - Migration `0011_device_catalog.sql` is forward-only; migrations 0001–0010 and the three-second notice remain unchanged.
-- Run `npm run db:migrate` before serving 2.8.0. Migrations 0017–0019 reconcile the 52-template catalogue, including Telegram native URI, 35 popular-app templates and the WhatsApp click-to-chat browser handoff, to enabled/publication-enabled state.
+- Run `npm run db:migrate` before serving 2.8.0. Migrations 0017–0019 reconcile the 52-template catalogue, including Telegram native URI, 35 popular-app templates and the WhatsApp click-to-chat share link, to enabled/publication-enabled state.
 - Production short-link creation requires a valid canonical HTTPS `NEXT_PUBLIC_SITE_URL`, a working `DATABASE_URL`, and the configured `RATE_LIMIT_SECRET`. The API resolves the canonical origin before database writes.
 
 
@@ -148,7 +215,7 @@ The public shortener accepts HTTP/HTTPS destinations, reviewed non-HTTP app URIs
 
 The availability endpoint is debounced by the client, rate-limited by hashed trusted IP buckets, returns only a boolean and never reveals an existing destination or owner. The create endpoint rechecks the alias and relies on database uniqueness for concurrency. Public short URLs use `/{slug}`. Existing administrator-created `/s/{slug}` links remain valid. New public links receive internal `Link N` names from a PostgreSQL sequence; names are not returned by public APIs or displayed on public pages. The sequence never reuses deleted values.
 
-The current 2.7.0 opening notice shows a three-second countdown/progress indicator, Cancel / Go back and the Privacy Policy. For allowlisted app targets it also names the app/handler and displays the exact destination URI or HTTPS deep link. No browser observations are read before the countdown completes. When it completes, the page obtains a short-lived signed grant, sends the observation payload with `fetch(..., { keepalive: true })`, then reaches a signed HTTPS landing that automatically attempts the app launch. If collection is disabled, the same three-second notice remains but no observations, cookie or visit record are created; after the countdown it goes to the signed app landing. Local collection is capped at 1.5 seconds and the combined grant/collection submission is capped at 2.5 seconds; if either cap is reached, the server-only continuation path is used. The landing keeps a retry action and an HTTPS website-fallback button if the browser blocks the launch or the app is unavailable.
+The paragraph above describes the historical 2.7.0 flow. Version 3.0.0 supersedes it: the visitor sees Open in app, Open in browser and Cancel. The three-second countdown only highlights the recommended app choice and never launches or navigates. The app choice is a real visitor-activated link; no timer or scripted click is used. Collection, when enabled, begins only after an explicit open choice.
 
 Cancel is local-only: it clears any in-memory state and leaves the page without calling consent or collection endpoints. Closing/navigating away before the countdown also sends no request. Neither path reads browser observations, sets a visitor cookie, increments the notice counter or creates a visit row. The visitor cookie is issued only by the accepted-consent response after the countdown, is HttpOnly/SameSite=Lax with a 90-day lifetime, and is HMACed before storage for repeat-visit grouping; the raw cookie value is never stored. If JavaScript is disabled, a three-second meta refresh continues through the server-only path after the countdown. That path records only server-observable request evidence; it then opens the app landing for app targets or redirects to the validated web destination. Open Graph and Twitter metadata is branded only and does not import destination page metadata. No crawler-specific behavior or scanner evasion is used. Public visitors can submit an abuse report; the admin console provides review, dismissal and emergency link disable actions.
 Public API endpoints are `POST /api/shortener` for creation, `GET /api/shortener/availability?slug=...` for a boolean availability result, and `POST /api/shortener/report` for abuse reports. Write endpoints require a matching `Origin`, bounded JSON and rate limits (25 creations per 15 minutes, 45 availability checks per minute and 10 reports per hour per keyed bucket). Availability and creation responses are private no-store.
@@ -301,7 +368,7 @@ On systems with Google Chrome and Microsoft Edge installed, omit the project lis
 
 ## 2.3.2 audit-candidate boundary
 
-The 2.3.2 paragraph below is historical. The current 2.7.0 owner rule supersedes its cancellation and cookie timing: observations and visitor cookies are deferred until countdown completion; pre-countdown cancel/close is unrecorded; allowlisted app targets auto-launch after the notice with an HTTPS fallback. See [completion](COMPLETION_REPORT_2.3.2.md), [tests](TEST_REPORT_2.3.2.md), [security](SECURITY_NOTES_2.3.2.md), [privacy](PRIVACY_AND_SIGNAL_CATALOG_2.3.2.md), [changelog](CHANGELOG_2.3.2.md), and [upgrade](UPGRADE_2.3.1_TO_2.3.2.md).
+The 2.3.2 and 2.7.0 paragraphs below are historical. Version 3.0.0 supersedes their countdown-completion and automatic-launch behavior: observations are deferred until an explicit Open in app/Open in browser choice, Cancel does not launch, and no timer navigates. See [completion](COMPLETION_REPORT_2.3.2.md), [tests](TEST_REPORT_2.3.2.md), [security](SECURITY_NOTES_2.3.2.md), [privacy](PRIVACY_AND_SIGNAL_CATALOG_2.3.2.md), [changelog](CHANGELOG_2.3.2.md), and [upgrade](UPGRADE_2.3.1_TO_2.3.2.md).
 
 ## Public Link Tools (2.4.0 candidate)
 
@@ -319,7 +386,7 @@ Open `/tools` for browser-local URL parsing, tracking-parameter cleaning, URL-co
 
 The 2.6.1 homepage keeps the live User-Agent and public IP values, the account-free shortener, and the footer Privacy Policy link while removing the owner-listed explanatory copy. The desktop request cards are balanced and the shortener form is centered; mobile remains single-column. The existing three-second public-link opening notice behavior is unchanged. See [changelog](CHANGELOG_2.6.1.md), [completion report](COMPLETION_REPORT_2.6.1.md), and [test report](TEST_REPORT_2.6.1.md).
 
-The WhatsApp browser-handoff template uses the official `https://wa.me/?text=` click-to-chat route. A user chooses a contact and sends the prefilled HTTPS link; the recipient may then open it inside WhatsApp. There is no documented route that forces an arbitrary page directly into WhatsApp's in-app browser. The template is marked fallback-only and preserves the original HTTPS destination as the website fallback.
+The WhatsApp share-link template uses the `https://wa.me/?text=` click-to-chat route. A user chooses a contact and sends the prefilled HTTPS link. This detects a WhatsApp share link only; it does not detect or control the recipient's in-app browser. The template remains fallback-only and preserves the original HTTPS destination as the browser fallback.
 
 
 ## 2.8.1 compact app-drawer picker
