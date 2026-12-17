@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+build
+dist
+coverage
+playwright-report
+test-results
+artifacts
+public/**/*.png
+public/**/*.ico
+public/**/*.woff2
+package-lock.json

@@ -1,6 +1,6 @@
-# CPA Smartlink Device Intelligence 3.0.0
+# CPA Smartlink Device Intelligence 3.0.1
 
-3.0.0 adds paste-any-link app/content detection and an explicit, accessible visitor-choice interstitial. It is built on the supplied 2.9.0 TechAPI baseline and retains the TechAPI `ResearchSourceKey` correction and disabled-by-default setting.
+3.0.1 restores navigation-only automatic opening after three seconds, retaining 3.0.0 paste-any-link app/content detection and accessible manual choices. It is built on the supplied 2.9.0 TechAPI baseline and retains the TechAPI `ResearchSourceKey` correction and disabled-by-default setting.
 
 ## App/content link flow
 
@@ -11,37 +11,37 @@
 
 ### Supported app/content registry
 
-| App | Detected content | Android route | iOS route |
-|---|---|---|---|
-| YouTube | Video, channel, playlist | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| TikTok | Video, profile, share | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Facebook | Post, video/reel, profile/page, share | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Messenger | Message/chat, share | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Instagram | Reel, post, profile | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| X | Post, profile, share | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| LinkedIn | Profile, company, post, share | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Telegram | Channel, public message, share | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| WhatsApp | Chat/message, group invite, channel, share link | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Discord | Server invite, user, channel/message | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Reddit | Post, community, profile | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Pinterest | Pin, profile, share | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Snapchat | Profile | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Signal | Share/contact link | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Viber | Chat invite | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Spotify | Track, album, playlist, artist, episode, show | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Twitch | Channel, video, clip | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| SoundCloud | Track, profile | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Netflix | Film/series title | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Google Maps | Place, directions | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Apple Maps | Place, directions | HTTPS only (no Android package) | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Waze | Navigation destination | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Uber | Ride destination | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Zoom | Meeting | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Microsoft Teams | Chat or meeting link | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Slack | Channel | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Notion | Page | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Amazon | Product | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
-| Steam | Store app, profile | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| App             | Detected content                                | Android route                            | iOS route                                                      |
+| --------------- | ----------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------- |
+| YouTube         | Video, channel, playlist                        | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| TikTok          | Video, profile, share                           | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Facebook        | Post, video/reel, profile/page, share           | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Messenger       | Message/chat, share                             | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Instagram       | Reel, post, profile                             | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| X               | Post, profile, share                            | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| LinkedIn        | Profile, company, post, share                   | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Telegram        | Channel, public message, share                  | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| WhatsApp        | Chat/message, group invite, channel, share link | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Discord         | Server invite, user, channel/message            | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Reddit          | Post, community, profile                        | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Pinterest       | Pin, profile, share                             | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Snapchat        | Profile                                         | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Signal          | Share/contact link                              | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Viber           | Chat invite                                     | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Spotify         | Track, album, playlist, artist, episode, show   | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Twitch          | Channel, video, clip                            | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| SoundCloud      | Track, profile                                  | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Netflix         | Film/series title                               | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Google Maps     | Place, directions                               | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Apple Maps      | Place, directions                               | HTTPS only (no Android package)          | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Waze            | Navigation destination                          | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Uber            | Ride destination                                | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Zoom            | Meeting                                         | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Microsoft Teams | Chat or meeting link                            | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Slack           | Channel                                         | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Notion          | Page                                            | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Amazon          | Product                                         | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
+| Steam           | Store app, profile                              | Allowlisted app package + HTTPS fallback | Canonical HTTPS link (Universal Link if claimed by the app/OS) |
 
 “Allowlisted app package” means the package is a static registry value, never user-supplied. Device/app availability and app-side URL handling are not guaranteed by the registry.
 
@@ -51,7 +51,7 @@ Known short hosts are expanded server-side over HTTPS only. Every redirect hop i
 
 ## Visitor notice
 
-Every active Smartlink shows three real choices: **Open in app**, **Open in browser**, and **Cancel**. The three-second countdown only highlights the recommended app button. It never launches or navigates automatically. The app button is a real link activated by the visitor's own tap. The browser option opens the canonical HTTPS URL and remains available without JavaScript. Some in-app webviews may keep it in the same view; use the host app's menu to open it in your browser if needed. `prefers-reduced-motion` is respected.
+Every active, authorized Smartlink shows **Open in app**, **Open in browser**, and **Cancel** during its three-second notice. At completion it automatically navigates to the validated destination without collection, a consent request, or a visitor cookie. Explicit manual choices remain available and can authorize the existing disclosed collection flow when enabled. Cancel or close before completion stops opening and collection. Canonical HTTPS links can open associated apps or the browser; supported native URIs are attempted on compatible platforms, with the validated HTTPS browser option available if the OS blocks the attempt. JavaScript-disabled visitors retain static manual navigation without collection. The countdown pauses while hidden and respects reduced-motion preferences.
 
 ## WhatsApp naming
 
@@ -67,12 +67,12 @@ Visitor/owner-facing UI shows the app name, content type and canonical HTTPS des
 
 ## Version and migrations
 
-- Version: 3.0.0
-- Release notes: `CHANGELOG_3.0.0.md`
+- Version: 3.0.1
+- Release notes: `CHANGELOG_3.0.1.md`
 - Migration instructions: `MIGRATION_3.0.0.md`
-- Verification: `TEST_REPORT_3.0.0.md`
+- Verification: `TEST_REPORT_3.0.1.md`
 - Research interpretation: `RESEARCH_FINDINGS_3.0.0.md`
-- New forward-only migrations: `0021_whatsapp_share_link_naming_and_app_links.sql` and `0022_smartlink_app_link_metadata.sql`
+- No new migrations in 3.0.1. The latest existing forward-only migrations are: `0021_whatsapp_share_link_naming_and_app_links.sql` and `0022_smartlink_app_link_metadata.sql`
 - Run `npm run db:migrate` before deploying.
 - TechAPI remains disabled by default and requires no API key.
 
@@ -86,9 +86,8 @@ Visitor/owner-facing UI shows the app name, content type and canonical HTTPS des
 - Each template exposes an honest status: `fallback-only` means the HTTPS route is a safe browser fallback but native app handoff has not been device-tested; `not-verified` means the app-specific handoff is not verified. No new template is labelled device-verified. Viber's native URI is marked not verified and uses the Viber website as its safe fallback.
 - Migration `0018_add_popular_app_link_templates.sql` adds 35 candidate rows; migration `0019_whatsapp_in_app_browser_link_template.sql` adds the WhatsApp click-to-chat share link. The checker validates 52 source templates against 16 rows from migration 0017, 35 rows from migration 0018 and one row from migration 0019.
 - The URL Shortener no longer reserves a blank availability-status row when the custom-code field is empty, reducing the vertical gap under Destination URL.
-- Historical 2.8.0 behavior: app links showed a three-second notice. Version 3.0.0 supersedes the old automatic-launch behavior with three explicit visitor choices and a highlight-only countdown. WhatsApp is named as a share link, not an in-app-browser detector.
+- Historical 2.8.0 behavior: app links showed a three-second notice. 3.0.0 used a highlight-only countdown; 3.0.1 restores navigation-only automatic opening and preserves the manual choices. WhatsApp is named as a share link, not an in-app-browser detector.
 - Historical 2.8.0 migration note: apply its migrations before serving that release. Version 3.0.0 adds migrations 0021 and 0022; the current expected migration ledger is 22 entries and the current catalogue remains 52 enabled/published templates.
-
 
 ## 2.6.0 research adapters
 
@@ -118,7 +117,6 @@ See `STAGE_2_SOURCE_REVIEW_2.6.0.md`, `API_ANYTHING_SOURCE.md`, `COMPLETION_REPO
 - Migration `0011_device_catalog.sql` is forward-only; migrations 0001–0010 and the three-second notice remain unchanged.
 - Run `npm run db:migrate` before serving 2.8.0. Migrations 0017–0019 reconcile the 52-template catalogue, including Telegram native URI, 35 popular-app templates and the WhatsApp click-to-chat share link, to enabled/publication-enabled state.
 - Production short-link creation requires a valid canonical HTTPS `NEXT_PUBLIC_SITE_URL`, a working `DATABASE_URL`, and the configured `RATE_LIMIT_SECRET`. The API resolves the canonical origin before database writes.
-
 
 ## 2.5.0 historical Stage 2 — research queue and source policy
 
@@ -157,18 +155,18 @@ cp .env.example .env.local
 
 Fill the local file with development credentials for a separate Neon branch. For a new installation, generate each server secret separately with `openssl rand -hex 32`. For an upgrade, preserve the existing values and names. Keep real environment files, cookies, database URLs, authorization headers and visitor payloads out of source control, logs and support requests.
 
-| Variable                 | Configuration                                                                                                                                                   |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`   | Canonical origin for copied links. Use `http://localhost:3000` for development and the correct HTTPS origin in production. No path, query or credentials.       |
-| `DATABASE_URL`           | Pooled Neon PostgreSQL URL with SSL. Use a branch in Singapore for the target deployment.                                                                       |
-| `MIGRATION_DATABASE_URL` | Direct unpooled URL for the same database. The runner can derive the direct Neon hostname if this is unset.                                                     |
-| `ADMIN_EMAIL`            | Owner's sign-in email.                                                                                                                                          |
-| `ADMIN_PASSWORD`         | Unique password of 16–256 characters. Quote values as needed in dotenv files.                                                                                   |
-| `ADMIN_SESSION_SECRET`   | At least 32 random characters for admin session token hashes.                                                                                                   |
-| `SESSION_SECRET`         | At least 32 random characters for signed opening and collection tokens, visitor-cookie HMACs and domain-separated device HMACs. Rotation changes future fingerprints and invalidates pending tokens. |
-| `RATE_LIMIT_SECRET`      | Independent random secret of at least 32 characters for abuse counters and one-use decision markers.                                                            |
-| `CRON_SECRET`            | Independent random secret of at least 32 characters for scheduled maintenance bearer tokens, including device research.                                           |
-| `DEVICE_RESEARCH_CONTACT_URL` | Optional public HTTPS contact page included in the research worker User-Agent; required if `NEXT_PUBLIC_SITE_URL` is not already public HTTPS. |
+| Variable                      | Configuration                                                                                                                                                                                        |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`        | Canonical origin for copied links. Use `http://localhost:3000` for development and the correct HTTPS origin in production. No path, query or credentials.                                            |
+| `DATABASE_URL`                | Pooled Neon PostgreSQL URL with SSL. Use a branch in Singapore for the target deployment.                                                                                                            |
+| `MIGRATION_DATABASE_URL`      | Direct unpooled URL for the same database. The runner can derive the direct Neon hostname if this is unset.                                                                                          |
+| `ADMIN_EMAIL`                 | Owner's sign-in email.                                                                                                                                                                               |
+| `ADMIN_PASSWORD`              | Unique password of 16–256 characters. Quote values as needed in dotenv files.                                                                                                                        |
+| `ADMIN_SESSION_SECRET`        | At least 32 random characters for admin session token hashes.                                                                                                                                        |
+| `SESSION_SECRET`              | At least 32 random characters for signed opening and collection tokens, visitor-cookie HMACs and domain-separated device HMACs. Rotation changes future fingerprints and invalidates pending tokens. |
+| `RATE_LIMIT_SECRET`           | Independent random secret of at least 32 characters for abuse counters and one-use decision markers.                                                                                                 |
+| `CRON_SECRET`                 | Independent random secret of at least 32 characters for scheduled maintenance bearer tokens, including device research.                                                                              |
+| `DEVICE_RESEARCH_CONTACT_URL` | Optional public HTTPS contact page included in the research worker User-Agent; required if `NEXT_PUBLIC_SITE_URL` is not already public HTTPS.                                                       |
 
 ```sh
 npm run db:migrate
@@ -190,7 +188,6 @@ The existing **Smartlinks** page now has Active, Archived and Recycle Bin views.
 Usage counters have separate meanings: notice openings count only countdowns that complete; completed visits count full-browser or server-only visits after the countdown; pre-countdown Cancel / Go back and passive close are deliberately unrecorded and do not increment counters. Legacy/direct decline records may remain in historical data. A single-use link is redeemed by the first completed visit, not by a cancelled opening. All caps and redemption checks are enforced server-side.
 
 Archive and recycle stop public resolution. Restore archived links from **Archived**, restore recycled links from **Recycle Bin**, and permanently delete a recycled link only after confirmation. Destination edits create revision history; rollback creates a new revision and invalidates outstanding opening tokens. Bulk management supports status, expiration, usage caps, folders and tags, plus activate/deactivate, archive/recycle/restore, favourite and pin actions.
-
 
 ### Stage B bulk URL imports (2.4.0)
 
@@ -215,23 +212,23 @@ The public shortener accepts HTTP/HTTPS destinations, reviewed non-HTTP app URIs
 
 The availability endpoint is debounced by the client, rate-limited by hashed trusted IP buckets, returns only a boolean and never reveals an existing destination or owner. The create endpoint rechecks the alias and relies on database uniqueness for concurrency. Public short URLs use `/{slug}`. Existing administrator-created `/s/{slug}` links remain valid. New public links receive internal `Link N` names from a PostgreSQL sequence; names are not returned by public APIs or displayed on public pages. The sequence never reuses deleted values.
 
-The paragraph above describes the historical 2.7.0 flow. Version 3.0.0 supersedes it: the visitor sees Open in app, Open in browser and Cancel. The three-second countdown only highlights the recommended app choice and never launches or navigates. The app choice is a real visitor-activated link; no timer or scripted click is used. Collection, when enabled, begins only after an explicit open choice.
+The paragraph above describes the historical 2.7.0 flow. Version 3.0.1 supersedes it: the three-second countdown navigates automatically without collection. The visitor can choose Open in app, Open in browser or Cancel before completion. Collection, when enabled, remains behind the existing explicit accepted-choice gate.
 
-Cancel is local-only: it clears any in-memory state and leaves the page without calling consent or collection endpoints. Closing/navigating away before the countdown also sends no request. Neither path reads browser observations, sets a visitor cookie, increments the notice counter or creates a visit row. The visitor cookie is issued only by the accepted-consent response after the countdown, is HttpOnly/SameSite=Lax with a 90-day lifetime, and is HMACed before storage for repeat-visit grouping; the raw cookie value is never stored. If JavaScript is disabled, a three-second meta refresh continues through the server-only path after the countdown. That path records only server-observable request evidence; it then opens the app landing for app targets or redirects to the validated web destination. Open Graph and Twitter metadata is branded only and does not import destination page metadata. No crawler-specific behavior or scanner evasion is used. Public visitors can submit an abuse report; the admin console provides review, dismissal and emergency link disable actions.
+Cancel is local-only: it clears any in-memory state and leaves the page without calling consent or collection endpoints. Closing/navigating away before the countdown also sends no request. Neither path reads browser observations, sets a visitor cookie, increments the notice counter or creates a visit row. The visitor cookie is issued only by the accepted-consent response to an explicit manual choice, is HttpOnly/SameSite=Lax with a 90-day lifetime, and is HMACed before storage for repeat-visit grouping; the raw cookie value is never stored. If JavaScript is disabled, the static browser link and Cancel remain available; no automatic redirect or server-only collection occurs. Open Graph and Twitter metadata is branded only and does not import destination page metadata. No crawler-specific behavior or scanner evasion is used. Public visitors can submit an abuse report; the admin console provides review, dismissal and emergency link disable actions.
 Public API endpoints are `POST /api/shortener` for creation, `GET /api/shortener/availability?slug=...` for a boolean availability result, and `POST /api/shortener/report` for abuse reports. Write endpoints require a matching `Origin`, bounded JSON and rate limits (25 creations per 15 minutes, 45 availability checks per minute and 10 reports per hour per keyed bucket). Availability and creation responses are private no-store.
 
 ## Visitor and API contract
 
 All writes from the browser require a matching `Origin`. When present, `Sec-Fetch-Site` must be `same-origin`. The browser keeps opening and collection grants in page memory. Never put a collection grant in a URL. The signed opening token is carried only in a same-origin continuation URL and is protected by a short lifetime, a one-use marker and the current settings/link revisions. Do not log or export opening URLs. All redirect targets come from validated stored link data.
 
-| Step | Input and behavior |
-| --- | --- |
-| `GET /{slug}` or `GET /s/{slug}` | Renders the three-second notice. App-target links show the app/handler and exact destination; ordinary web links show the destination host. No visitor cookie or browser observations are created/read on this response. Unknown/inactive links return a neutral 404. App-target links keep the notice even when collection is disabled. |
-| `POST /api/consent` | Internal same-origin endpoint. After the countdown completes, JSON `accept` reserves a one-use marker, issues the visitor cookie and returns a signed 90-second collection grant. The public Cancel / Go back control does not call this endpoint; it leaves locally with no collection or cancellation row. |
-| `POST /api/collect` | After countdown completion, sends the observation JSON, `X-Smartlink-Consent` grant and same-origin visitor cookie using `fetch` with `keepalive`. The server validates the signed grant, payload, live link and revisions, then stores the full 2.2.0/2.3.x record plus request metadata in one transaction. Success returns the validated destination. |
+| Step                                       | Input and behavior                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /{slug}` or `GET /s/{slug}`           | Renders the three-second notice. App-target links show the app/handler and exact destination; ordinary web links show the destination host. No visitor cookie or browser observations are created/read on this response. Unknown/inactive links return a neutral 404. App-target links keep the notice even when collection is disabled.                                                                                                                                  |
+| `POST /api/consent`                        | Internal same-origin endpoint. After the countdown completes, JSON `accept` reserves a one-use marker, issues the visitor cookie and returns a signed 90-second collection grant. The public Cancel / Go back control does not call this endpoint; it leaves locally with no collection or cancellation row.                                                                                                                                                              |
+| `POST /api/collect`                        | After countdown completion, sends the observation JSON, `X-Smartlink-Consent` grant and same-origin visitor cookie using `fetch` with `keepalive`. The server validates the signed grant, payload, live link and revisions, then stores the full 2.2.0/2.3.x record plus request metadata in one transaction. Success returns the validated destination.                                                                                                                  |
 | `GET /api/continue?opening=...&noscript=1` | Used after the three-second meta refresh when JavaScript is disabled, and as a bounded fallback when client collection cannot complete. It writes a `server_only` row with server-observable request evidence only (a visitor cookie is present only if the visitor already has one from a prior accepted visit). It stores no browser-only signals, fingerprint or trust score. It redirects to the signed app landing for app targets or the validated web destination. |
-| `GET /api/continue?opening=...&fallback=1` | Bounded post-notice fallback used when collection cannot complete. It redirects only to a validated stored destination or signed app landing; the public pre-countdown Cancel control does not use a network fallback. |
-| Cancel / close before countdown | Both are local-only. No consent/collection request, browser observation read, visitor cookie, notice-counter increment or visit row is created. |
+| `GET /api/continue?opening=...&fallback=1` | Bounded post-notice fallback used when collection cannot complete. It redirects only to a validated stored destination or signed app landing; the public pre-countdown Cancel control does not use a network fallback.                                                                                                                                                                                                                                                    |
+| Cancel / close before countdown            | Both are local-only. No consent/collection request, browser observation read, visitor cookie, notice-counter increment or visit row is created.                                                                                                                                                                                                                                                                                                                           |
 
 The browser pauses the countdown while the page is hidden. Only after the countdown completes does the local collector run, with a 1.5-second wait cap; the combined grant and payload submission has a 2.5-second cap. If the local collector exceeds its cap, no partial payload is sent. If submission exceeds its cap, the server-only fallback route races atomically with any in-flight full collection transaction; at most one row is inserted for the opening. Script-disabled browsers receive a three-second meta refresh. The notice page has no countdown pause control.
 
@@ -250,7 +247,7 @@ Every observation is optional. Unknown fields are rejected, including client-pro
 | Input and storage        | Pointer coarse/fine and hover capabilities; localStorage, IndexedDB and Storage API availability; no storage content is read, enumerated or written.                                                      |
 | Network                  | Coarse Network Information API effective type, downlink bucket, RTT bucket and Save-Data flag. No speed test or generated traffic.                                                                        |
 | Graphics                 | Existing minimized WebGL renderer, WebGL availability/version and coarse limits, plus WebGPU API/adapter availability. No canvas image fingerprint or low-level adapter identifier.                       |
-| Privacy                  | Global Privacy Control and Do Not Track flags, read locally only after countdown completion and never used as a trust penalty.                                                                                                  |
+| Privacy                  | Global Privacy Control and Do Not Track flags, read locally only after countdown completion and never used as a trust penalty.                                                                            |
 | Request metadata         | Trusted Vercel IP address and only Vercel JA3/JA4 digest plus country, region and time-zone headers when genuinely supplied. No external enrichment.                                                      |
 
 The notice page does not read browser observations during the countdown. Only after it completes does the browser collect the payload and send it with a valid short-lived grant. Cancel/close before completion is local-only and stores no cancellation or visit row. If JavaScript is disabled or client collection exceeds its deadline, the server-only fallback records request headers without client-only observations, fingerprints or trust. A visitor cookie is present in server-only rows only if it was already issued after a previous accepted consent. The server also considers the request User-Agent, Client Hints, Accept-Language and a trusted IP. Only Vercel mode accepts a valid single `x-vercel-forwarded-for` address. The first-party visitor cookie is random, HttpOnly, Secure on HTTPS, SameSite=Lax and expires after 90 days; it is issued only after the notice and accepted consent, and only a domain-separated HMAC is stored for repeat-visit grouping. Other environments record a null IP and use a shared unknown-IP throttle bucket. Ordinary forwarding headers and client JSON never supply the stored IP. JA3/JA4 digests and coarse geo are read only from the documented Vercel headers; absent values remain null. No paid IP provider, ASN/ISP lookup or BotID integration is used. BotID is deliberately omitted because no separately verified post-countdown integration is included. Model, memory, app and OS detection can be incomplete. The console shows source, availability and confidence where known.
@@ -368,7 +365,7 @@ On systems with Google Chrome and Microsoft Edge installed, omit the project lis
 
 ## 2.3.2 audit-candidate boundary
 
-The 2.3.2 and 2.7.0 paragraphs below are historical. Version 3.0.0 supersedes their countdown-completion and automatic-launch behavior: observations are deferred until an explicit Open in app/Open in browser choice, Cancel does not launch, and no timer navigates. See [completion](COMPLETION_REPORT_2.3.2.md), [tests](TEST_REPORT_2.3.2.md), [security](SECURITY_NOTES_2.3.2.md), [privacy](PRIVACY_AND_SIGNAL_CATALOG_2.3.2.md), [changelog](CHANGELOG_2.3.2.md), and [upgrade](UPGRADE_2.3.1_TO_2.3.2.md).
+The 2.3.2 and 2.7.0 paragraphs below are historical. Version 3.0.1 supersedes their combined countdown and collection behavior: the timer navigates without collecting, observations are deferred until an explicit accepted Open in app/Open in browser choice, and Cancel does not launch. See [completion](COMPLETION_REPORT_2.3.2.md), [tests](TEST_REPORT_2.3.2.md), [security](SECURITY_NOTES_2.3.2.md), [privacy](PRIVACY_AND_SIGNAL_CATALOG_2.3.2.md), [changelog](CHANGELOG_2.3.2.md), and [upgrade](UPGRADE_2.3.1_TO_2.3.2.md).
 
 ## Public Link Tools (2.4.0 candidate)
 
@@ -387,7 +384,6 @@ Open `/tools` for browser-local URL parsing, tracking-parameter cleaning, URL-co
 The 2.6.1 homepage keeps the live User-Agent and public IP values, the account-free shortener, and the footer Privacy Policy link while removing the owner-listed explanatory copy. The desktop request cards are balanced and the shortener form is centered; mobile remains single-column. The existing three-second public-link opening notice behavior is unchanged. See [changelog](CHANGELOG_2.6.1.md), [completion report](COMPLETION_REPORT_2.6.1.md), and [test report](TEST_REPORT_2.6.1.md).
 
 The WhatsApp share-link template uses the `https://wa.me/?text=` click-to-chat route. A user chooses a contact and sends the prefilled HTTPS link. This detects a WhatsApp share link only; it does not detect or control the recipient's in-app browser. The template remains fallback-only and preserves the original HTTPS destination as the browser fallback.
-
 
 ## 2.8.1 compact app-drawer picker
 

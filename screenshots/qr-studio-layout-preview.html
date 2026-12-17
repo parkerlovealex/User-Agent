@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Smartlink 2.4.0 QR Studio layout preview</title>
+    <style>
+      :root {
+        --brand: #2f4f4f;
+        --bg: #f2f5f3;
+        --surface: #fff;
+        --text: #17251f;
+        --muted: #63736b;
+        --border: #ccd5cf;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.5 Inter,
+          system-ui,
+          sans-serif;
+      }
+      .shell {
+        display: grid;
+        grid-template-columns: 238px 1fr;
+        min-height: 100vh;
+      }
+      .rail {
+        background: #fff;
+        border-right: 1px solid var(--border);
+        padding: 28px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 30px;
+      }
+      .brand {
+        font-weight: 800;
+        font-size: 20px;
+        color: var(--brand);
+      }
+      .brand small {
+        display: block;
+        font-size: 11px;
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .nav {
+        display: grid;
+        gap: 8px;
+      }
+      .nav div {
+        padding: 11px 12px;
+        border-radius: 8px;
+        color: #46554d;
+      }
+      .nav .active {
+        background: #e8efeb;
+        color: var(--brand);
+        font-weight: 700;
+      }
+      .main {
+        padding: 36px 42px;
+        max-width: 1500px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      .top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+      }
+      .top h1 {
+        font-size: 32px;
+        letter-spacing: -0.04em;
+      }
+      .sub {
+        color: var(--muted);
+        margin-top: 6px;
+      }
+      .panel {
+        background: white;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 22px;
+        margin-bottom: 18px;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin: 15px 0;
+      }
+      .stat {
+        background: #f7f9f7;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        padding: 13px;
+      }
+      .stat small {
+        display: block;
+        color: var(--muted);
+      }
+      .stat strong {
+        font-size: 23px;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+      .fields {
+        display: grid;
+        gap: 13px;
+      }
+      .field label {
+        display: block;
+        font-weight: 650;
+        margin-bottom: 5px;
+      }
+      .field .input {
+        border: 1px solid #a8b6ae;
+        border-radius: 7px;
+        background: #fff;
+        padding: 10px 12px;
+        color: #63736b;
+      }
+      .qrbox {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f8faf8;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        min-height: 340px;
+      }
+      .qr {
+        width: 230px;
+        height: 230px;
+        background: white;
+        border: 16px solid white;
+        box-shadow: 0 0 0 1px #dce3de;
+        display: grid;
+        grid-template-columns: repeat(21, 1fr);
+        gap: 1px;
+        padding: 4px;
+      }
+      .qr span {
+        background: #17251f;
+      }
+      .qr span:nth-child(3n) {
+        background: white;
+      }
+      .btn {
+        background: var(--brand);
+        color: white;
+        border: 0;
+        border-radius: 8px;
+        padding: 11px 16px;
+        font-weight: 650;
+      }
+      .btn.secondary {
+        background: #e8efeb;
+        color: var(--brand);
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .notice {
+        background: #fff8e7;
+        border: 1px solid #e4c987;
+        border-radius: 8px;
+        padding: 12px;
+        color: #765000;
+      }
+      .small {
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="rail">
+        <div class="brand">CPA SMARTLINK<small>DEVICE INTELLIGENCE · 2.4.0</small></div>
+        <div class="nav">
+          <div>▦　Dashboard</div>
+          <div>↗　Smartlinks</div>
+          <div>▤　Visits</div>
+          <div>▣　Devices</div>
+          <div>⚑　Reports</div>
+          <div class="active">▦　QR Studio</div>
+          <div>▧　Bulk Operations</div>
+          <div>◈　Security Center</div>
+          <div>⚙　Settings</div>
+        </div>
+      </aside>
+      <main class="main">
+        <div class="top">
+          <div>
+            <h1>QR Studio</h1>
+            <p class="sub">
+              Dynamic QR codes, local utilities and aggregate analytics.
+            </p>
+          </div>
+        </div>
+        <section class="panel">
+          <h2>Dynamic QR inventory</h2>
+          <p class="muted">
+            QR codes encode the existing short URL with an explicit QR source marker.
+            Destination revisions do not invalidate printed codes.
+          </p>
+          <div class="stats">
+            <div class="stat"><small>Active QR links</small><strong>834</strong></div>
+            <div class="stat"><small>Tracked downloads</small><strong>412</strong></div>
+            <div class="stat">
+              <small>QR-attributed completed visits</small><strong>2,408</strong>
+            </div>
+          </div>
+          <div class="layout">
+            <div class="fields">
+              <div class="field">
+                <label>Smartlink</label>
+                <div class="input">Campaign landing page · Ab3d</div>
+              </div>
+              <div class="field">
+                <label>Template</label>
+                <div class="input">Business</div>
+              </div>
+              <div class="field">
+                <label>Foreground / Background</label>
+                <div class="input">#102a43　/　#ffffff</div>
+              </div>
+              <div class="field">
+                <label>Dot pattern / Corner pattern</label>
+                <div class="input">Square　/　Rounded</div>
+              </div>
+              <div class="field">
+                <label>Error correction</label>
+                <div class="input">High</div>
+              </div>
+              <div class="field">
+                <label>QR expiration (optional)</label>
+                <div class="input">2027-01-31 23:59</div>
+              </div>
+              <div class="field">
+                <label>Raster resolution</label>
+                <div class="input">2048 px</div>
+              </div>
+              <div class="actions">
+                <button class="btn">Save design</button
+                ><button class="btn secondary">PNG</button
+                ><button class="btn secondary">SVG</button
+                ><button class="btn secondary">JPG</button
+                ><button class="btn secondary">PDF</button>
+              </div>
+            </div>
+            <div class="qrbox">
+              <div class="qr">
+                <span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span><span></span><span></span><span></span><span></span
+                ><span></span>
+              </div>
+            </div>
+          </div>
+          <p class="small muted" style="margin-top: 14px">
+            The QR expiration affects the QR-marked entry path only. The plain short URL
+            remains active.
+          </p>
+        </section>
+        <section class="panel">
+          <h2>QR utilities</h2>
+          <div class="layout">
+            <div class="fields">
+              <div class="field">
+                <label>QR type</label>
+                <div class="input">Wi-Fi</div>
+              </div>
+              <div class="field">
+                <label>Network name (SSID)</label>
+                <div class="input">Office Guest</div>
+              </div>
+              <div class="field">
+                <label>Network password</label>
+                <div class="input">••••••••••••</div>
+              </div>
+              <div class="notice">
+                Wi-Fi warning: anyone who obtains this QR image can read the encoded
+                network name and password.
+              </div>
+              <button class="btn secondary">Download utility QR (SVG)</button>
+            </div>
+            <div class="fields">
+              <h3>Local QR reader</h3>
+              <p class="muted">
+                Choose an image. Decoding happens locally in a supported browser; the
+                image is never uploaded.
+              </p>
+              <div class="field">
+                <label>QR image</label>
+                <div class="input">Choose file…</div>
+              </div>
+              <div class="field">
+                <label>Decoded content</label>
+                <div class="input">https://example.com/Ab3d?qr=1</div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <p class="small muted">
+          Static layout preview for owner review · Sample values are illustrative, not
+          live database data.
+        </p>
+      </main>
+    </div>
+  </body>
+</html>

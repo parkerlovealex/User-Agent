@@ -1,0 +1,59 @@
+{
+  "name": "gsmarena",
+  "displayName": "GSMArena",
+  "baseUrl": "https://www.gsmarena.com",
+  "description": "Read-only device specification page operation based on the 2026-12-16 api-anything HAR pilot. The application executes the same tier-1 request template and HTML recipe through its fixed-host, robots-aware SSRF-safe fetcher.",
+  "operations": [
+    {
+      "name": "specs",
+      "description": "Read-only device specification page operation reconstructed from the 2026-12-16 API-Anything pilot evidence.",
+      "request": {
+        "method": "GET",
+        "url": "https://www.gsmarena.com/{slug}.php",
+        "headers": {
+          "accept": "text/html,application/xhtml+xml"
+        }
+      },
+      "slots": [
+        {
+          "param": "slug",
+          "at": ["path:1"],
+          "template": "{slug}.php"
+        }
+      ],
+      "volatile": [],
+      "trigger": {
+        "url": "https://www.gsmarena.com/{slug}.php"
+      },
+      "match": {
+        "method": "GET",
+        "host": "www.gsmarena.com",
+        "path": "/*.php"
+      },
+      "response": {
+        "format": "html",
+        "contentType": "text/html",
+        "html": {
+          "items": "#specs-list tr",
+          "fields": {
+            "label": "th",
+            "value": "td.nfo",
+            "spec": "td.nfo@data-spec"
+          }
+        }
+      },
+      "params": [
+        {
+          "name": "slug",
+          "type": "string",
+          "required": true,
+          "description": "A previously resolved GSMArena device slug, never a user-supplied URL.",
+          "pattern": "^(?:[a-z0-9_]+-[1-9][0-9]{0,9}|model-[1-9][0-9]{0,9})$"
+        }
+      ],
+      "readOnly": true,
+      "minTier": 1,
+      "learnedAt": "2026-12-16"
+    }
+  ]
+}
