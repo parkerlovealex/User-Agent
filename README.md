@@ -1,5 +1,5 @@
-# CPA Smartlink Device Intelligence 2.7.0 — Universal Link Generator & Auto-Launch
-> Source-only 2.7.0 update built on the 2.6.1 package. Adds the searchable Universal Link Generator, allowlisted URI/Android-intent short links, three-second app/destination disclosure, automatic app-launch attempt after countdown, and HTTPS fallback. The clean homepage and removed-text cleanup remain unchanged. No production migration or deployment was performed.
+# CPA Smartlink Device Intelligence 2.7.1 — Universal Link Generator & Auto-Launch
+> Source-only 2.7.1 update built on the 2.7.0 package. Reconciles and enables all 16 documented Link Generator templates, repairs public template listing/short-link creation behavior, and redesigns the generator as a symmetrical icon-tile picker with selected-app fields and a compact preview/action row. Existing allowlisted URI/Android-intent short links, three-second app/destination disclosure, automatic app-launch attempt and HTTPS fallback are retained. No production migration or deployment was performed.
 
 ## 2.6.0 research adapters
 
@@ -27,6 +27,8 @@ See `STAGE_2_SOURCE_REVIEW_2.6.0.md`, `API_ANYTHING_SOURCE.md`, `COMPLETION_REPO
 - Admin navigation adds **Device Catalog**, with Device Identity, Hardware, Display, Software, Browser UA, Social In-App UA and Proof sections.
 - Export any section or the complete catalog as JSON or CSV.
 - Migration `0011_device_catalog.sql` is forward-only; migrations 0001–0010 and the three-second notice remain unchanged.
+- Run `npm run db:migrate` before serving 2.7.1. Migration `0017_reconcile_public_link_templates.sql` reconciles all 16 documented templates, including Telegram native URI, to enabled/publication-enabled state.
+- Production short-link creation requires a valid canonical HTTPS `NEXT_PUBLIC_SITE_URL`, a working `DATABASE_URL`, and the configured `RATE_LIMIT_SECRET`. The API resolves the canonical origin before database writes.
 
 
 ## 2.5.0 historical Stage 2 — research queue and source policy
