@@ -1,5 +1,5 @@
-# CPA Smartlink Device Intelligence 2.8.0 — Universal Link Generator & Auto-Launch
-> Source-only 2.8.0 update built on the supplied 2.7.1 final4 baseline. Expands the public Link Generator to 52 templates, adds 36 popular-app profile/content/chat/browser-handoff routes, self-contained inline SVG brand icons, category-grouped horizontal-scroll rows, a single-line horizontal category filter, a compact URL Shortener form, and forward-only migrations 0018–0019. Existing 16 templates, search, preview, Copy/Test/Use actions, three-second app-name/destination notice, automatic launch attempt, cancellation gate and safe HTTPS fallback are retained. No production migration or deployment was performed.
+# CPA Smartlink Device Intelligence 2.8.1 — Compact Universal Link App Drawer
+> Source-only 2.8.1 UI update built on the supplied 2.8.0-final6 baseline. The Link Generator app picker now uses compact, uniform 96px phone app-drawer tiles with 48px icons, single-line truncated labels, and horizontal scrolling per category. Per-tile Fallback/Unverified labels are removed; status remains in the selected-item details. Search, category filtering, selected form, preview, Copy/Test/Use actions, three-second app-name/destination notice, automatic launch attempt, cancellation gate, safe HTTPS fallback, and prior fixes are retained. No production migration or deployment was performed.
 
 ## 2.8.0 Link Generator and shortener
 
@@ -310,3 +310,13 @@ Open `/tools` for browser-local URL parsing, tracking-parameter cleaning, URL-co
 The 2.6.1 homepage keeps the live User-Agent and public IP values, the account-free shortener, and the footer Privacy Policy link while removing the owner-listed explanatory copy. The desktop request cards are balanced and the shortener form is centered; mobile remains single-column. The existing three-second public-link opening notice behavior is unchanged. See [changelog](CHANGELOG_2.6.1.md), [completion report](COMPLETION_REPORT_2.6.1.md), and [test report](TEST_REPORT_2.6.1.md).
 
 The WhatsApp browser-handoff template uses the official `https://wa.me/?text=` click-to-chat route. A user chooses a contact and sends the prefilled HTTPS link; the recipient may then open it inside WhatsApp. There is no documented route that forces an arbitrary page directly into WhatsApp's in-app browser. The template is marked fallback-only and preserves the original HTTPS destination as the website fallback.
+
+
+## 2.8.1 compact app-drawer picker
+
+- Template picker tiles are uniform 96px square cells with 48px icon wells and compact single-line labels.
+- Full template names remain available through each button's accessible name and title, and in the selected-item heading.
+- Each category remains a single horizontal scroll row; search and category filters are unchanged.
+- Fallback/Verified/Unverified status is no longer repeated beneath each tile. The selected-item evidence line remains the sole status display.
+- Selected tiles use an inset border and surface tint without changing their dimensions or position.
+- No API, database, routing, link-generation, launch, fallback, security, or deployment behavior changed.
