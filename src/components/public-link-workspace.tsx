@@ -11,12 +11,18 @@ export function PublicLinkWorkspace() {
   function useGeneratedDraft(nextDraft: GeneratedLinkDraft) {
     setDraft(nextDraft);
     setDraftRevision((revision) => revision + 1);
+    document
+      .getElementById("shortener-panel")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   return (
     <>
-      <LinkGenerator onUse={useGeneratedDraft} />
-      <section className="panel shortener-panel" aria-labelledby="shortener-heading">
+      <section
+        id="shortener-panel"
+        className="panel shortener-panel"
+        aria-labelledby="shortener-heading"
+      >
         <div className="shortener-heading">
           <h2 id="shortener-heading">URL Shortener</h2>
         </div>
@@ -24,6 +30,7 @@ export function PublicLinkWorkspace() {
           <PublicShortenerForm key={draftRevision} draft={draft} />
         </div>
       </section>
+      <LinkGenerator onUse={useGeneratedDraft} />
     </>
   );
 }
