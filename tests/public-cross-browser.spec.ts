@@ -315,7 +315,7 @@ test.describe("2.8.0 popular-app universal links and public homepage compatibili
     ).toHaveCount(1);
   });
 
-  test("Link Generator is above the shortener and transfers a generated link", async ({
+  test("Link Generator is below the shortener and transfers a generated link", async ({
     page,
   }) => {
     await page.goto("/");
@@ -331,7 +331,7 @@ test.describe("2.8.0 popular-app universal links and public homepage compatibili
     const shortenerTop = await shortener.evaluate(
       (element) => element.getBoundingClientRect().top,
     );
-    expect(generatorTop).toBeLessThan(shortenerTop);
+    expect(generatorTop).toBeGreaterThan(shortenerTop);
 
     await page.getByRole("button", { name: "Telegram profile" }).click();
     await page.getByLabel("Username").fill("telegram");
