@@ -138,6 +138,7 @@ test.describe("2.8.0 popular-app universal links and public homepage compatibili
     page,
   }) => {
     await page.goto("/");
+    await page.getByRole("button", { name: "All", exact: true }).click();
     const categories = page.locator(".link-category-list");
     const categorySections = page.locator(".link-template-category-section");
     const apps = page.locator(".link-template-grid");
@@ -259,7 +260,7 @@ test.describe("2.8.0 popular-app universal links and public homepage compatibili
         };
       }),
     );
-    expect(tileMetrics.length).toBeGreaterThan(0);
+    expect(tileMetrics).toHaveLength(52);
     for (const tile of tileMetrics) {
       expect(tile.width, `${tile.accessibleName} tile width`).toBe(96);
       expect(tile.height, `${tile.accessibleName} tile height`).toBe(96);
@@ -287,19 +288,22 @@ test.describe("2.8.0 popular-app universal links and public homepage compatibili
       exact: true,
     });
     await androidBrowser.scrollIntoViewIfNeeded();
-    const beforeSelection = await androidBrowser.boundingBox();
+    // Step 2 scrolls into view on phones. Compare page coordinates, not the viewport.
+    const tileBox = () =>
+      androidBrowser.evaluate((tile) => {
+        const rect = tile.getBoundingClientRect();
+        return {
+          x: rect.left + window.scrollX,
+          y: rect.top + window.scrollY,
+          width: rect.width,
+          height: rect.height,
+        };
+      });
+    const beforeSelection = await tileBox();
     await androidBrowser.click();
     await expect(androidBrowser).toHaveAttribute("aria-pressed", "true");
-    const afterSelection = await androidBrowser.boundingBox();
-    expect(beforeSelection).not.toBeNull();
-    expect(afterSelection).not.toBeNull();
-    if (!beforeSelection || !afterSelection) {
-      throw new Error("The selected app tile must have a measurable bounding box.");
-    }
-    expect(afterSelection.x).toBe(beforeSelection.x);
-    expect(afterSelection.y).toBe(beforeSelection.y);
-    expect(afterSelection.width).toBe(beforeSelection.width);
-    expect(afterSelection.height).toBe(beforeSelection.height);
+    expect(await tileBox()).toEqual(beforeSelection);
+    await expect(page.locator("#generator-details")).toBeInViewport();
     await expect(
       page.locator(".link-generator-selected .link-template-evidence"),
     ).toContainText(/fallback/i);
@@ -313,6 +317,80 @@ test.describe("2.8.0 popular-app universal links and public homepage compatibili
         .getByRole("button", { name: "Snapchat profile" })
         .locator(".link-template-icon svg"),
     ).toHaveCount(1);
+  });
+
+  test("Generator quick picks, categories, details and preview actions", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const panel = page.locator(".link-generator-panel");
+    const quick = panel.locator(".link-quick-picks .link-template-card");
+    await expect(quick).toHaveCount(12);
+    await expect(panel.locator(".link-step")).toHaveText([
+      "1 Choose app",
+      "2 Enter details",
+      "3 Copy / Test / Use",
+    ]);
+    const grid = await quick.evaluateAll((tiles) => {
+      const bounds = tiles.map((tile) => tile.getBoundingClientRect());
+      return {
+        columns: new Set(bounds.map((box) => box.left)).size,
+        rows: new Set(bounds.map((box) => box.top)).size,
+        clipped: tiles.some((tile) => {
+          const name = tile.querySelector(".link-template-name")!;
+          return name.scrollWidth > name.clientWidth;
+        }),
+      };
+    });
+    expect(grid.columns * grid.rows).toBe(12);
+    expect(grid.clipped).toBe(false);
+    const preview = panel.getByLabel("Link preview");
+    const copy = panel.getByRole("button", { name: "Copy", exact: true });
+    const testLink = panel.getByRole("button", { name: "Test", exact: true });
+    await expect(copy).toBeDisabled();
+    await expect(testLink).toBeDisabled();
+    await expect(panel.getByRole("button", { name: "Use link" })).toBeDisabled();
+
+    await panel.getByRole("button", { name: "Instagram profile" }).click();
+    await panel.getByRole("button", { name: "Reel", exact: true }).click();
+    await panel.locator("#generator-shortcode").fill("C0abc123XYZ");
+    await expect(preview).toHaveValue(/instagram\.com\/reel\/C0abc123XYZ/);
+    await panel.getByRole("button", { name: "Change app" }).click();
+    await expect(panel.locator("#generator-choose")).toBeInViewport();
+    await panel.getByLabel("Filter by category").selectOption("messaging");
+    await expect(panel.locator(".link-template-category-heading h4")).toHaveText(
+      "Messaging",
+    );
+    await panel.getByRole("searchbox").fill("no-matching-apps");
+    await expect(panel.getByText("No matching apps.")).toBeVisible();
+    await panel.getByRole("button", { name: "Clear search" }).click();
+    await panel.getByRole("button", { name: "WhatsApp", exact: true }).click();
+    await expect(panel.locator("#generator-message")).toHaveCount(0);
+    await panel.locator("#generator-action").selectOption("Prefill message");
+    await panel.locator("#generator-phone").fill("8801700000000");
+    await panel.locator("#generator-message").fill("Hello");
+    await expect(preview).toHaveValue("https://wa.me/8801700000000?text=Hello");
+
+    await panel.getByRole("button", { name: "Quick picks" }).click();
+    await panel.getByRole("button", { name: "Website", exact: true }).click();
+    const url = "https://example.com/preview";
+    await panel.locator("#generator-url").fill(url);
+    await expect(preview).toHaveValue(url);
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (text: string) => {
+            document.body.dataset.copied = text;
+          },
+        },
+      });
+    });
+    await copy.click();
+    await expect(page.locator("body")).toHaveAttribute("data-copied", url);
+    await expect(panel.getByRole("status")).toHaveText("Link copied.");
+    await page.route(url, (route) => route.fulfill({ body: "Test destination" }));
+    await testLink.click();
+    await expect(page).toHaveURL(url);
   });
 
   test("Link Generator is below the shortener and transfers a generated link", async ({
@@ -337,9 +415,12 @@ test.describe("2.8.0 popular-app universal links and public homepage compatibili
     await page.getByLabel("Username").fill("telegram");
     await expect(page.getByLabel("Link preview")).toHaveValue("https://t.me/telegram");
     await page.getByRole("button", { name: "Use link" }).click();
-    await expect(
-      page.getByLabel("URL Shortener Destination URL", { exact: true }),
-    ).toHaveValue("https://t.me/telegram");
+    const destination = page.getByLabel("URL Shortener Destination URL", {
+      exact: true,
+    });
+    await expect(destination).toHaveValue("https://t.me/telegram");
+    await expect(destination).toBeFocused();
+    await expect(destination).toBeInViewport();
 
     await page
       .getByRole("searchbox", { name: "Search applications or link types" })
@@ -347,13 +428,9 @@ test.describe("2.8.0 popular-app universal links and public homepage compatibili
     await page.getByRole("button", { name: "Instagram profile" }).click();
     await page.getByLabel("Username").fill("openai");
     await expect(page.getByLabel("Link preview")).toHaveValue(
-      "https://www.instagram.com/openai/",
+      "https://instagram.com/openai",
     );
-    await expect(
-      page.getByText(
-        "Canonical HTTPS link available · app association not device-tested",
-      ),
-    ).toBeVisible();
+    await expect(page.getByText("HTTPS fallback · App opening untested")).toBeVisible();
   });
 
   test("all seeded templates are public and Telegram, WhatsApp and HTTPS aliases create successfully", async ({

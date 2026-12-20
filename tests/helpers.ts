@@ -88,7 +88,8 @@ export const test = base.extend({
   page: async ({ page, baseURL }, provide, testInfo) => {
     const scope = publicShortenerTestScope(testInfo);
     const appOrigin = new URL(baseURL ?? "http://127.0.0.1:3000").origin;
-    await page.context().route("**/api/shortener**", async (route) => {
+    // Generated drafts also trigger the shortener's rate-limited detection preview.
+    await page.context().route(/\/api\/(?:shortener.*|link-detect)$/, async (route) => {
       if (new URL(route.request().url()).origin !== appOrigin) {
         await route.continue();
         return;
