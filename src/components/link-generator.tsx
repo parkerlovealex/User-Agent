@@ -1,76 +1,291 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowUp,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   ExternalLink,
   Globe,
-  Link2,
   Mail,
-  Map,
   MapPin,
-  MessageCircle,
-  Music,
+  MessageSquare,
   Phone,
   Search,
-  Send,
-  ShoppingBag,
   Smartphone,
-  Play,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { BrandAppIcon } from "@/components/brand-app-icon";
 import { canonicalizeHttpsUrl, detectAppLink } from "@/lib/app-link-detection.mjs";
-import { inspectUniversalDestination } from "@/lib/universal-links";
 import {
   ANDROID_BROWSER_PACKAGES,
   LINK_CATEGORIES,
   LINK_PLATFORMS,
   LINK_TEMPLATES,
   buildTemplateLink,
+  inspectUniversalDestination,
   type LinkCategory,
   type LinkPlatform,
   type LinkTemplate,
 } from "@/lib/universal-links";
 
-type LinkGeneratorFilters = {
-  search: string;
-  category: "all" | LinkCategory;
-};
+type Filter = "quick" | "all" | LinkCategory;
 
-const TEMPLATE_ICONS: Record<string, LucideIcon> = {
+// Use the published templates for every view, including these entry points.
+const QUICK_PICKS = [
+  "website",
+  "whatsapp-chat",
+  "instagram-profile",
+  "youtube-video",
+  "facebook-profile",
+  "telegram-profile",
+  "tiktok-profile",
+  "x-profile",
+  "snapchat-profile",
+  "spotify-track",
+  "google-maps-search",
+  "messenger-chat",
+];
+
+const SYSTEM_ICONS: Record<string, LucideIcon> = {
   website: Globe,
-  "android-browser-intent": Globe,
-  "ios-chrome": Globe,
+  "android-browser-intent": Smartphone,
   "email-compose": Mail,
   "phone-dialer": Phone,
-  "sms-compose": MessageCircle,
-  "whatsapp-chat": MessageCircle,
-  "telegram-profile": Send,
-  "telegram-native": Send,
-  "google-maps-search": MapPin,
+  "sms-compose": MessageSquare,
   "android-geo": MapPin,
-  "apple-maps-search": Map,
-  "spotify-track": Music,
-  "youtube-video": Play,
-  "play-store-listing": ShoppingBag,
-  "app-store-listing": Smartphone,
 };
 
-function filterTemplates(
-  templates: LinkTemplate[],
-  { search, category }: LinkGeneratorFilters,
-): LinkTemplate[] {
-  const query = search.trim().toLowerCase();
+// Short captions fit the phone drawer. Every button keeps its full template name.
+const APP_LABELS: Record<string, string> = {
+  "android-browser-intent": "Android",
+  "ios-chrome": "Chrome",
+  "phone-dialer": "Phone",
+  "google-maps-search": "Google Maps",
+  "apple-maps-search": "Apple Maps",
+  "android-geo": "Coordinates",
+  "play-store-listing": "Google Play",
+  "app-store-listing": "App Store",
+  "teams-chat": "Teams",
+};
+
+const LINK_TYPES: Record<string, string> = {
+  website: "Web",
+  "android-browser-intent": "Browser",
+  "ios-chrome": "iOS",
+  "sms-compose": "Draft",
+  "messenger-chat": "Chat",
+  "signal-chat": "Chat",
+  "viber-chat": "Chat",
+  "snapchat-profile": "Profile",
+  "spotify-track": "Track",
+  "youtube-video": "Video",
+  "netflix-title": "Title",
+  "twitch-channel": "Channel",
+  "play-store-listing": "App",
+  "app-store-listing": "App",
+  "amazon-product": "Product",
+  "whatsapp-chat": "Chat",
+  "whatsapp-share-link": "Share link",
+  "telegram-profile": "Profile",
+  "telegram-native": "App",
+  "instagram-profile": "Profile",
+  "instagram-post": "Post",
+  "instagram-reel": "Reel",
+  "facebook-profile": "Profile or page",
+  "facebook-post": "Post",
+  "tiktok-profile": "Profile",
+  "tiktok-video": "Video",
+  "x-profile": "Profile",
+  "x-post": "Post",
+  "linkedin-profile": "Profile",
+  "linkedin-company": "Company",
+  "discord-user": "User",
+  "discord-invite": "Invite",
+  "reddit-profile": "Profile",
+  "reddit-community": "Community",
+  "reddit-post": "Post",
+  "pinterest-profile": "Profile",
+  "pinterest-pin": "Pin",
+  "soundcloud-profile": "Profile",
+  "soundcloud-track": "Track",
+  "steam-app": "App",
+  "steam-profile": "Profile",
+};
+
+function appLabel(template: LinkTemplate) {
+  return APP_LABELS[template.id] ?? template.name.split(" ")[0];
+}
+
+function AppIcon({ template }: { template: LinkTemplate }) {
+  const Icon = SYSTEM_ICONS[template.id] ?? Globe;
+  return (
+    <span className="link-template-icon" aria-hidden="true">
+      {template.brandIcon ? (
+        <BrandAppIcon name={template.brandIcon} size={48} />
+      ) : (
+        <Icon size={25} strokeWidth={1.8} />
+      )}
+    </span>
+  );
+}
+
+function AppTile({
+  template,
+  active,
+  onChoose,
+  quick = false,
+}: {
+  template: LinkTemplate;
+  active: boolean;
+  onChoose: (template: LinkTemplate) => void;
+  quick?: boolean;
+}) {
+  const type = LINK_TYPES[template.id];
+  return (
+    <button
+      type="button"
+      className={`link-template-card${active ? " selected" : ""}`}
+      aria-label={template.name}
+      title={template.name}
+      aria-pressed={active}
+      onClick={() => onChoose(template)}
+    >
+      <AppIcon template={template} />
+      <span className="link-template-name">{appLabel(template)}</span>
+      {!quick && type && <span className="link-template-type">{type}</span>}
+      {active && (
+        <span className="link-template-check">
+          <Check size={12} strokeWidth={3} aria-hidden />
+        </span>
+      )}
+    </button>
+  );
+}
+
+function filterTemplates(templates: LinkTemplate[], filter: Filter, search: string) {
+  const words = search.trim().toLowerCase().split(/\s+/);
   return templates.filter((template) => {
-    const categoryMatch = category === "all" || template.category === category;
-    const queryMatch =
-      !query ||
-      `${template.name} ${template.category} ${template.action} ${template.description}`
-        .toLowerCase()
-        .includes(query);
-    return categoryMatch && queryMatch;
+    if (filter !== "quick" && filter !== "all" && template.category !== filter)
+      return false;
+    const text = [
+      template.name,
+      template.category,
+      template.action,
+      template.description,
+      appLabel(template),
+      LINK_TYPES[template.id],
+      template.actions?.join(" "),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return words.every((word) => text.includes(word));
   });
+}
+
+function motion(): ScrollBehavior {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? "instant"
+    : "smooth";
+}
+
+function AppRow({
+  label,
+  templates,
+  selectedId,
+  onChoose,
+}: {
+  label: string;
+  templates: LinkTemplate[];
+  selectedId?: string;
+  onChoose: (template: LinkTemplate) => void;
+}) {
+  const row = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ before: false, after: false });
+  useEffect(() => {
+    const rail = row.current;
+    if (!rail) return;
+    function measure() {
+      if (!rail) return;
+      const before = rail.scrollLeft > 1;
+      const after = rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 1;
+      setEdges((old) =>
+        old.before === before && old.after === after ? old : { before, after },
+      );
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(rail);
+    rail.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      observer.disconnect();
+      rail.removeEventListener("scroll", measure);
+    };
+  }, [templates]);
+
+  function move(direction: number) {
+    const rail = row.current;
+    if (!rail) return;
+    const tile = rail.firstElementChild;
+    const stride = tile
+      ? tile.getBoundingClientRect().width +
+        parseFloat(getComputedStyle(rail).columnGap)
+      : rail.clientWidth;
+    rail.scrollBy({
+      left: direction * stride * Math.max(1, Math.floor(rail.clientWidth / stride)),
+      behavior: motion(),
+    });
+  }
+
+  return (
+    <section
+      className="link-template-category-section"
+      aria-label={`${label} applications`}
+    >
+      <div className="link-template-category-heading">
+        <h4>{label}</h4>
+        {(edges.before || edges.after) && (
+          <div className="link-row-controls">
+            <button
+              type="button"
+              aria-label={`Previous ${label} apps`}
+              disabled={!edges.before}
+              onClick={() => move(-1)}
+            >
+              <ChevronLeft size={17} aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label={`More ${label} apps`}
+              disabled={!edges.after}
+              onClick={() => move(1)}
+            >
+              <ChevronRight size={17} aria-hidden />
+            </button>
+          </div>
+        )}
+      </div>
+      <div
+        ref={row}
+        className="link-template-grid"
+        role="group"
+        aria-label={`${label} app links`}
+      >
+        {templates.map((template) => (
+          <AppTile
+            key={template.id}
+            template={template}
+            active={template.id === selectedId}
+            onChoose={onChoose}
+          />
+        ))}
+      </div>
+    </section>
+  );
 }
 
 function defaultActionFor(template?: LinkTemplate): string {
@@ -149,15 +364,19 @@ export function LinkGenerator({
   onUse: (draft: GeneratedLinkDraft) => void;
 }) {
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState<"all" | LinkCategory>("all");
+  const [filter, setFilter] = useState<Filter>("quick");
   const [platform, setPlatform] = useState<"auto" | LinkPlatform>("auto");
   const [templateId, setTemplateId] = useState("website");
-  const [action, setAction] = useState("Open website");
+  const [action, setAction] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
   const [enabledIds, setEnabledIds] = useState<string[]>([]);
   const [catalogReady, setCatalogReady] = useState(false);
   const [catalogError, setCatalogError] = useState("");
   const [status, setStatus] = useState("");
+  const [edited, setEdited] = useState(false);
+  const picker = useRef<HTMLHeadingElement>(null);
+  const details = useRef<HTMLHeadingElement>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -213,79 +432,85 @@ export function LinkGenerator({
     [enabledIds],
   );
 
-  const filteredTemplates = useMemo(
-    () => filterTemplates(enabledTemplates, { search, category }),
-    [category, enabledTemplates, search],
+  const categories = LINK_CATEGORIES.filter((item) =>
+    enabledTemplates.some((template) => template.category === item.id),
   );
+  const picks = QUICK_PICKS.flatMap((id) =>
+    enabledTemplates.filter((template) => template.id === id),
+  );
+  const query = search.trim().toLowerCase();
+  const inCategory = filter !== "all" && filter !== "quick";
+  const showPicks = filter === "quick" && !query && picks.length > 0;
 
-  const templateSections = useMemo(() => {
-    const categories: Array<{ id: LinkCategory; label: string }> = [];
-    for (const item of LINK_CATEGORIES) {
-      const id = item.id;
-      if (id === "all") continue;
-      if (category === "all" || id === category) {
-        categories.push({ id, label: item.label });
-      }
-    }
-    return categories
-      .map((item) => ({
-        id: item.id,
-        label: item.label,
-        templates: filteredTemplates.filter(
-          (template) => template.category === item.id,
-        ),
-      }))
-      .filter((section) => section.templates.length > 0);
-  }, [category, filteredTemplates]);
+  // Quick picks are shortcuts, never a limit on search.
+  const sections = useMemo(() => {
+    const matches = filterTemplates(enabledTemplates, filter, query);
+    return LINK_CATEGORIES.flatMap((item) => {
+      const templates = matches.filter((template) => template.category === item.id);
+      return templates.length ? [{ ...item, templates }] : [];
+    });
+  }, [enabledTemplates, filter, query]);
 
-  function updateFilters(nextFilters: LinkGeneratorFilters) {
-    const nextFilteredTemplates = filterTemplates(enabledTemplates, nextFilters);
-    const nextSelected =
-      nextFilteredTemplates.find((template) => template.id === templateId) ??
-      nextFilteredTemplates[0];
-    const nextTemplateId = nextSelected?.id ?? "";
+  const selected = enabledTemplates.find((template) => template.id === templateId);
+  const pickedApp =
+    selected?.brandIcon &&
+    picks.find((template) => template.brandIcon === selected.brandIcon);
+  const variants = selected?.brandIcon
+    ? enabledTemplates.filter((template) => template.brandIcon === selected.brandIcon)
+    : [];
+  const currentAction = action || defaultActionFor(selected);
 
-    setSearch(nextFilters.search);
-    setCategory(nextFilters.category);
-
-    if (nextTemplateId !== templateId) {
-      setTemplateId(nextTemplateId);
-      setAction(defaultActionFor(nextSelected));
-      setFields({});
-      setPlatform("auto");
-      setStatus("");
-    }
-  }
-
-  function selectTemplate(nextTemplate?: LinkTemplate) {
-    setTemplateId(nextTemplate?.id ?? "");
-    setAction(defaultActionFor(nextTemplate));
+  function selectTemplate(template: LinkTemplate) {
+    if (template.id === templateId) return;
+    setTemplateId(template.id);
+    setAction(defaultActionFor(template));
     setFields({});
+    setEdited(false);
     setPlatform("auto");
     setStatus("");
   }
 
-  const selected = filteredTemplates.find((template) => template.id === templateId);
-  const built = useMemo(
-    () =>
-      selected
-        ? buildTemplateLink(selected.id, { ...fields, action })
-        : { ok: false as const, error: "No enabled template matches this search." },
-    [action, fields, selected],
-  );
+  function choose(template: LinkTemplate) {
+    selectTemplate(template);
+    // Move focus out of the scrolling picker without opening the phone keyboard.
+    details.current?.focus({ preventScroll: true });
+    if (window.matchMedia("(max-width: 899px)").matches) {
+      details.current?.scrollIntoView({ block: "start", behavior: motion() });
+    }
+  }
 
-  const safeBuilt = useMemo(
-    () =>
-      built.ok && selected
-        ? canonicalGeneratedLink(
-            selected.id,
-            built.destination,
-            built.fallbackUrl,
-            fields,
-          )
-        : null,
-    [built, fields, selected],
-  );
+  function changeApp() {
+    picker.current?.focus({ preventScroll: true });
+    picker.current?.scrollIntoView({ block: "start", behavior: motion() });
+  }
+
+  function browse(next: Filter, text = next === "quick" ? "" : search) {
+    setFilter(next);
+    setSearch(text);
+    // Keep the current draft while it matches. Otherwise show the first result's fields.
+    if (next === "quick" && !text.trim() && picks.length) {
+      if (!pickedApp && !picks.some((item) => item.id === templateId))
+        selectTemplate(picks[0]);
+      return;
+    }
+    const matches = filterTemplates(enabledTemplates, next, text);
+    if (matches.length && !matches.some((item) => item.id === templateId)) {
+      selectTemplate(matches[0]);
+    }
+  }
+
+  const built = selected
+    ? buildTemplateLink(selected.id, { ...fields, action: currentAction })
+    : { ok: false as const, error: "No enabled template matches this search." };
+  const safeBuilt =
+    built.ok && selected
+      ? canonicalGeneratedLink(
+          selected.id,
+          built.destination,
+          built.fallbackUrl,
+          fields,
+        )
+      : null;
 
   const platformOptions = selected
     ? LINK_PLATFORMS.filter(
@@ -335,11 +560,15 @@ export function LinkGenerator({
       targetPlatform: chosenPlatform,
     });
     setStatus("Generated link added to the shortener.");
-    document.getElementById("shortener-heading")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
+    // PublicLinkWorkspace scrolls to the panel and the shortener focuses its new draft.
   }
+
+  const needsMessage =
+    selected?.id === "whatsapp-chat" && currentAction === "Prefill message";
+  const nativeOnly =
+    selected && ["email-compose", "phone-dialer", "sms-compose"].includes(selected.id);
+  const error = !built.ok && edited ? built.error : "";
+  const noShareLink = nativeOnly || (built.ok && !safeBuilt);
 
   return (
     <section
@@ -347,270 +576,374 @@ export function LinkGenerator({
       aria-labelledby="link-generator-heading"
     >
       <div className="link-generator-heading">
-        <div>
-          <h2 id="link-generator-heading">Generate an app or web link</h2>
-        </div>
+        <h2 id="link-generator-heading">Generate an app or web link</h2>
       </div>
 
-      <label className="link-generator-search-label" htmlFor="link-generator-search">
-        <Search size={17} aria-hidden />
-        <span className="sr-only">Search applications or link types</span>
-        <input
-          id="link-generator-search"
-          type="search"
-          value={search}
-          onChange={(event) => updateFilters({ search: event.target.value, category })}
-          placeholder="Search apps and link types"
-          maxLength={100}
-        />
-      </label>
+      <div className="link-generator-workspace">
+        <section className="link-app-picker" aria-labelledby="generator-choose">
+          <h3 ref={picker} id="generator-choose" className="link-step" tabIndex={-1}>
+            <span>1</span> Choose app
+          </h3>
 
-      <div className="link-category-list" role="group" aria-label="Link categories">
-        {LINK_CATEGORIES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`category-chip${category === item.id ? " active" : ""}`}
-            aria-pressed={category === item.id}
-            onClick={() => updateFilters({ search, category: item.id })}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="link-template-sections">
-        {templateSections.map((section) => (
-          <section
-            className="link-template-category-section"
-            key={section.id}
-            aria-label={`${section.label} applications`}
-          >
-            <h3 className="link-template-category-heading">{section.label}</h3>
-            <div
-              className="link-template-grid"
-              role="group"
-              aria-label={`${section.label} app links`}
-            >
-              {section.templates.map((template) => {
-                const Icon = TEMPLATE_ICONS[template.id] ?? Globe;
-                const isSelected = template.id === templateId;
-                return (
-                  <button
-                    key={template.id}
-                    type="button"
-                    className={`link-template-card${isSelected ? " selected" : ""}`}
-                    aria-label={template.name}
-                    title={template.name}
-                    aria-pressed={isSelected}
-                    onClick={() => selectTemplate(template)}
-                  >
-                    <span className="link-template-icon" aria-hidden="true">
-                      {template.brandIcon ? (
-                        <BrandAppIcon name={template.brandIcon} size={30} />
-                      ) : (
-                        <Icon size={25} strokeWidth={1.8} />
-                      )}
-                    </span>
-                    <span className="link-template-name">{template.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        ))}
-        {!catalogReady ? (
-          <p className="small muted link-template-message" role="status">
-            Loading enabled templates…
-          </p>
-        ) : null}
-        {catalogReady && catalogError ? (
-          <p className="error link-template-message" role="alert">
-            {catalogError}
-          </p>
-        ) : null}
-        {catalogReady && !catalogError && filteredTemplates.length === 0 ? (
-          <p className="small muted link-template-message" role="status">
-            No enabled apps match this search.
-          </p>
-        ) : null}
-      </div>
-
-      {selected ? (
-        <div
-          className="link-generator-selected"
-          aria-labelledby="link-generator-selected-heading"
-        >
-          <div className="link-generator-selected-heading">
-            <span className="link-template-icon" aria-hidden="true">
-              {selected.brandIcon ? (
-                <BrandAppIcon name={selected.brandIcon} size={28} />
-              ) : (
-                (() => {
-                  const Icon = TEMPLATE_ICONS[selected.id] ?? Globe;
-                  return <Icon size={23} strokeWidth={1.8} />;
-                })()
-              )}
-            </span>
-            <div>
-              <p className="eyebrow">SELECTED</p>
-              <h3 id="link-generator-selected-heading">{selected.name}</h3>
-              <p className="small muted link-template-evidence">
-                {selected.id === "website"
-                  ? "Standard web destination"
-                  : selected.linkStatus === "fallback-only"
-                    ? "Canonical HTTPS link available · app association not device-tested"
-                    : selected.linkStatus === "verified"
-                      ? "Documented app link format"
-                      : "App association not independently verified"}
-              </p>
-            </div>
-          </div>
-
-          <div className="link-generator-fields">
-            {selected.fields.map((field) => (
-              <label key={field.id} htmlFor={`generator-${field.id}`}>
-                {field.label}
-                <input
-                  id={`generator-${field.id}`}
-                  aria-label={
-                    field.id === "url" ? `Generate ${field.label}` : undefined
-                  }
-                  type={field.type ?? "text"}
-                  inputMode={field.type === "number" ? "decimal" : undefined}
-                  value={
-                    fields[field.id] ??
-                    (field.id === "browser" ? "com.android.chrome" : "")
-                  }
-                  onChange={(event) => updateField(field.id, event.target.value)}
-                  placeholder={field.placeholder}
-                  maxLength={field.maxLength ?? 500}
-                  step={field.step}
-                  required={field.required}
-                />
-              </label>
-            ))}
-            {selected.id === "android-browser-intent" ? (
-              <label htmlFor="generator-browser-package">
-                Target browser
-                <select
-                  id="generator-browser-package"
-                  value={fields.browser ?? "com.android.chrome"}
-                  onChange={(event) => updateField("browser", event.target.value)}
-                >
-                  {ANDROID_BROWSER_PACKAGES.map((item) => (
-                    <option key={item.id || "default"} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            {selected.actions?.length ? (
-              <label htmlFor="generator-action">
-                Action
-                <select
-                  id="generator-action"
-                  value={action}
-                  onChange={(event) => setAction(event.target.value)}
-                >
-                  {selected.actions.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            <label htmlFor="generator-platform">
-              Platform
-              <select
-                id="generator-platform"
-                value={platform}
-                onChange={(event) =>
-                  setPlatform(event.target.value as "auto" | LinkPlatform)
-                }
-              >
-                {platformOptions.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+          <div className="link-generator-search-label">
+            <Search size={18} aria-hidden />
+            <label className="sr-only" htmlFor="link-generator-search">
+              Search applications or link types
             </label>
-            {selected.supportsFallback ? (
-              <label htmlFor="generator-fallback">
-                Website fallback (optional)
-                <input
-                  id="generator-fallback"
-                  type="url"
-                  value={fields.fallbackUrl ?? ""}
-                  onChange={(event) => updateField("fallbackUrl", event.target.value)}
-                  placeholder="https://example.com/fallback"
-                  maxLength={2048}
+            <input
+              ref={searchBox}
+              id="link-generator-search"
+              type="search"
+              value={search}
+              onChange={(event) => browse(filter, event.target.value)}
+              placeholder="Search apps or link types"
+              autoComplete="off"
+              maxLength={100}
+            />
+            {search && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  browse(filter, "");
+                  searchBox.current?.focus();
+                }}
+              >
+                <X size={17} aria-hidden />
+              </button>
+            )}
+          </div>
+
+          {selected && (
+            <div
+              className="link-category-list"
+              role="group"
+              aria-label="Link categories"
+            >
+              {picks.length > 0 && (
+                <button
+                  type="button"
+                  className="category-chip"
+                  aria-pressed={showPicks}
+                  onClick={() => browse("quick")}
+                >
+                  Quick picks
+                </button>
+              )}
+              <button
+                type="button"
+                className="category-chip"
+                aria-pressed={!showPicks && !inCategory}
+                onClick={() => browse("all")}
+              >
+                All
+              </button>
+              <label
+                className={`category-chip link-category-menu${inCategory ? " chosen" : ""}`}
+              >
+                <span aria-hidden="true">
+                  {categories.find((item) => item.id === filter)?.label ?? "Categories"}
+                </span>
+                <select
+                  aria-label="Filter by category"
+                  value={inCategory ? filter : "all"}
+                  onChange={(event) => browse(event.target.value as Filter)}
+                >
+                  <option value="all" disabled>
+                    Categories
+                  </option>
+                  {categories.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={15} aria-hidden />
+              </label>
+            </div>
+          )}
+
+          {!catalogReady ? (
+            <p className="small muted link-template-message" role="status">
+              Loading apps…
+            </p>
+          ) : catalogError ? (
+            <p className="error link-template-message" role="alert">
+              {catalogError}
+            </p>
+          ) : showPicks ? (
+            <div className="link-quick-picks" role="group" aria-label="Quick picks">
+              {picks.map((template) => (
+                <AppTile
+                  key={template.id}
+                  template={
+                    template.id === pickedApp?.id && selected ? selected : template
+                  }
+                  active={template.id === (pickedApp?.id ?? templateId)}
+                  onChoose={choose}
+                  quick
+                />
+              ))}
+            </div>
+          ) : sections.length ? (
+            <div className="link-template-sections" key={filter + query}>
+              {sections.map((section) => (
+                <AppRow
+                  key={section.id}
+                  label={section.label}
+                  templates={section.templates}
+                  selectedId={templateId}
+                  onChoose={choose}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="link-template-message">
+              <p className="small muted" role="status">
+                No matching apps.
+              </p>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  browse("all", "");
+                  searchBox.current?.focus();
+                }}
+              >
+                Show all apps
+              </button>
+            </div>
+          )}
+        </section>
+
+        {selected && (showPicks || sections.length > 0) && (
+          <div className="link-generator-editor">
+            <section
+              className="link-generator-selected"
+              aria-labelledby="generator-details"
+            >
+              <div className="link-step-heading">
+                <h3
+                  ref={details}
+                  id="generator-details"
+                  className="link-step"
+                  tabIndex={-1}
+                >
+                  <span>2</span> Enter details
+                </h3>
+                <button
+                  type="button"
+                  className="text-button link-change-app"
+                  onClick={changeApp}
+                >
+                  <ArrowUp size={15} aria-hidden /> Change app
+                </button>
+              </div>
+              <div className="link-generator-selected-heading">
+                <AppIcon template={selected} />
+                <div>
+                  <h4 id="link-generator-selected-heading">{selected.name}</h4>
+                  <p className="link-template-evidence">
+                    {selected.id === "website"
+                      ? "Standard web link"
+                      : nativeOnly
+                        ? "Device handler only · No HTTPS link"
+                        : selected.linkStatus === "fallback-only"
+                          ? "HTTPS fallback · App opening untested"
+                          : selected.linkStatus === "verified"
+                            ? "Documented app link format"
+                            : "App opening unverified"}
+                  </p>
+                </div>
+              </div>
+              {variants.length > 1 && (
+                <div className="link-type-switch" role="group" aria-label="Link type">
+                  {variants.map((template) => (
+                    <button
+                      key={template.id}
+                      type="button"
+                      aria-pressed={template.id === selected.id}
+                      onClick={() => selectTemplate(template)}
+                    >
+                      {LINK_TYPES[template.id] ?? template.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="link-generator-fields" key={selected.id}>
+                {selected.actions?.length ? (
+                  <label htmlFor="generator-action">
+                    Action
+                    <select
+                      id="generator-action"
+                      value={currentAction}
+                      onChange={(event) => {
+                        setAction(event.target.value);
+                        setEdited(false);
+                        setStatus("");
+                      }}
+                    >
+                      {selected.actions.map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                {selected.fields.map((field) => {
+                  const message =
+                    selected.id === "whatsapp-chat" && field.id === "message";
+                  if (message && !needsMessage) return null;
+                  return (
+                    <label key={field.id} htmlFor={`generator-${field.id}`}>
+                      {message ? "Message" : field.label}
+                      <input
+                        id={`generator-${field.id}`}
+                        aria-label={
+                          field.id === "url" ? `Generate ${field.label}` : undefined
+                        }
+                        type={field.type ?? "text"}
+                        inputMode={field.type === "number" ? "decimal" : undefined}
+                        value={fields[field.id] ?? ""}
+                        onChange={(event) => updateField(field.id, event.target.value)}
+                        onBlur={(event) => {
+                          if (event.target.value.trim()) setEdited(true);
+                        }}
+                        aria-describedby={error ? "link-field-error" : undefined}
+                        placeholder={field.placeholder}
+                        maxLength={field.maxLength ?? 500}
+                        step={field.step}
+                        required={message || field.required}
+                        autoCapitalize="off"
+                        spellCheck={false}
+                      />
+                    </label>
+                  );
+                })}
+                {selected.id === "android-browser-intent" ? (
+                  <label htmlFor="generator-browser-package">
+                    Target browser
+                    <select
+                      id="generator-browser-package"
+                      value={fields.browser ?? "com.android.chrome"}
+                      onChange={(event) => updateField("browser", event.target.value)}
+                    >
+                      {ANDROID_BROWSER_PACKAGES.map((item) => (
+                        <option key={item.id || "default"} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                {selected.supportsFallback && (
+                  <label htmlFor="generator-fallback">
+                    Website fallback (optional)
+                    <input
+                      id="generator-fallback"
+                      type="url"
+                      value={fields.fallbackUrl ?? ""}
+                      onChange={(event) =>
+                        updateField("fallbackUrl", event.target.value)
+                      }
+                      onBlur={() => setEdited(true)}
+                      placeholder="https://example.com/fallback"
+                      maxLength={2048}
+                    />
+                  </label>
+                )}
+                <label className="link-platform" htmlFor="generator-platform">
+                  Platform
+                  <select
+                    id="generator-platform"
+                    value={platform}
+                    onChange={(event) => {
+                      setPlatform(event.target.value as "auto" | LinkPlatform);
+                      setStatus("");
+                    }}
+                  >
+                    {platformOptions.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {error && (
+                <p className="small error" id="link-field-error" role="alert">
+                  {error}
+                </p>
+              )}
+            </section>
+
+            <section
+              className="link-generator-preview"
+              aria-labelledby="generator-result"
+            >
+              <h3 id="generator-result" className="link-step">
+                <span>3</span> Copy / Test / Use
+              </h3>
+              <label htmlFor="generated-link-preview">
+                Link preview
+                <textarea
+                  id="generated-link-preview"
+                  value={safeBuilt?.url ?? ""}
+                  readOnly
+                  rows={2}
+                  placeholder={
+                    noShareLink
+                      ? "No shareable HTTPS link"
+                      : "Your link will appear here"
+                  }
+                  onFocus={(event) => event.target.select()}
                 />
               </label>
-            ) : null}
+              <div className="link-generator-actions">
+                <button
+                  className="button secondary"
+                  type="button"
+                  onClick={() => void copyLink()}
+                  disabled={!safeBuilt}
+                >
+                  {status === "Link copied." ? (
+                    <Check size={16} aria-hidden />
+                  ) : (
+                    <Copy size={16} aria-hidden />
+                  )}{" "}
+                  Copy
+                </button>
+                <button
+                  className="button secondary"
+                  type="button"
+                  onClick={testLink}
+                  disabled={!safeBuilt}
+                >
+                  <ExternalLink size={16} aria-hidden /> Test
+                </button>
+                <button
+                  className="button"
+                  type="button"
+                  onClick={useLink}
+                  disabled={!safeBuilt}
+                  aria-label="Use link"
+                  aria-describedby="link-use-hint"
+                >
+                  <ArrowUpRight size={17} aria-hidden /> Use
+                </button>
+              </div>
+              <p className="link-generator-status" id="link-use-hint" role="status">
+                {status ||
+                  (noShareLink
+                    ? "Copy, Test and Use require an HTTPS link."
+                    : "Use fills the URL Shortener above.")}
+              </p>
+            </section>
           </div>
-        </div>
-      ) : null}
-
-      <div className="link-generator-preview">
-        <label htmlFor="generated-link-preview">Link preview</label>
-        <textarea
-          id="generated-link-preview"
-          value={safeBuilt?.url ?? ""}
-          readOnly
-          rows={2}
-          placeholder={
-            built.ok
-              ? "No canonical HTTPS share link is available for this handler."
-              : built.error
-          }
-          aria-invalid={!built.ok}
-        />
-        {!built.ok && selected ? (
-          <p className="error" role="alert">
-            {built.error}
-          </p>
-        ) : null}
-        {built.ok && !safeBuilt ? (
-          <p className="small muted">
-            This handler does not have a canonical HTTPS content link, so it cannot be
-            copied or shortened here.
-          </p>
-        ) : null}
+        )}
       </div>
-
-      <div className="actions wrap link-generator-actions">
-        <button
-          className="button secondary"
-          type="button"
-          onClick={() => void copyLink()}
-          disabled={!safeBuilt}
-        >
-          <Copy size={16} aria-hidden /> Copy
-        </button>
-        <button
-          className="button secondary"
-          type="button"
-          onClick={testLink}
-          disabled={!safeBuilt}
-        >
-          <ExternalLink size={16} aria-hidden /> Test
-        </button>
-        <button
-          className="button"
-          type="button"
-          onClick={useLink}
-          disabled={!safeBuilt}
-        >
-          <Link2 size={16} aria-hidden /> Use link
-        </button>
-      </div>
-      <p className="small muted link-generator-status" role="status" aria-live="polite">
-        {status}
-      </p>
     </section>
   );
 }
