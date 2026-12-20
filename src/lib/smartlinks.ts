@@ -1,6 +1,12 @@
+import { headers } from "next/headers";
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { getDatabase } from "./database";
+import {
+  matchRedirectRule,
+  redirectContextFromHeaders,
+  type RedirectRule,
+} from "./redirect-rules";
 import { destinationUrl, isObject, onlyKeys } from "./validation";
 import { generateAutomaticSlug } from "./shortener-rules";
 import {
@@ -80,6 +86,8 @@ export type Settings = {
 };
 export type ManagedLink = Smartlink & {
   records: number;
+  conversions: number;
+  conversion_rate: number;
   week: number;
   latest: Date | null;
   consented: number;
@@ -502,8 +510,11 @@ export async function listLinks(
     add("s.status", filters.status);
 
   return (await getDatabase().query(
-    `SELECT s.*, count(c.id)::int AS records,
-      count(c.id) FILTER(WHERE c.clicked_at >= now()-interval '7 days')::int AS week,
+    `SELECT s.*, count(DISTINCT c.id)::int AS records,
+      (SELECT count(*)::int FROM smartlink_conversions cv WHERE cv.link_id=s.id) AS conversions,
+      CASE WHEN count(DISTINCT c.id)=0 THEN 0 ELSE
+        round(100.0*(SELECT count(*) FROM smartlink_conversions cv WHERE cv.link_id=s.id)/count(DISTINCT c.id),2)::float8 END AS conversion_rate,
+      count(DISTINCT c.id) FILTER(WHERE c.clicked_at >= now()-interval '7 days')::int AS week,
       count(c.id) FILTER (WHERE c.consent_status='accepted')::int AS consented,
       count(c.id) FILTER (WHERE c.consent_status='declined')::int AS declined,
       count(c.id) FILTER (WHERE c.consent_status='server_only')::int AS "serverOnly",
@@ -662,6 +673,26 @@ export async function resolveActiveLink(
 ): Promise<OpeningResolution> {
   const row = await activeLinkRow(slug, source);
   if (!row) return { kind: "unavailable" };
+  // Resolve ordered destination rules before rendering the notice so the visitor
+  // sees the real final destination domain before choosing to continue.
+  const requestHeaders = await headers();
+  const context = redirectContextFromHeaders(requestHeaders);
+  const rules =
+    await getDatabase()`SELECT id,position,device_type AS "deviceType",os,country,language,destination_url AS "destinationUrl"
+    FROM smartlink_redirect_rules WHERE link_id=${row.id}::uuid AND enabled=true ORDER BY position`;
+  const typedRules: RedirectRule[] = rules.map((rule) => ({
+    id: String(rule.id),
+    position: Number(rule.position),
+    deviceType: typeof rule.deviceType === "string" ? rule.deviceType : null,
+    os: typeof rule.os === "string" ? rule.os : null,
+    country: typeof rule.country === "string" ? rule.country : null,
+    language: typeof rule.language === "string" ? rule.language : null,
+    destinationUrl: String(rule.destinationUrl),
+  }));
+  const matched = matchRedirectRule(typedRules, context);
+  if (matched.destinationUrl) row.destination_url = matched.destinationUrl;
+  row.redirect_rule_match = matched.reason;
+
   if (row.password_hash && !passwordAuthorized)
     return {
       kind: "password_required",

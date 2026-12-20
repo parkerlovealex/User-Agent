@@ -8,6 +8,12 @@ export function issue(message: string, status: number) {
     { status, headers: { "Cache-Control": "private, no-store" } },
   );
 }
+export async function adminRead(request: Request) {
+  return (
+    (await getAdminSessionFromRequest(request)) ??
+    issue("Authentication required.", 401)
+  );
+}
 export async function adminWrite(request: Request) {
   if (!isSameOrigin(request)) return issue("Request origin rejected.", 403);
   return (
