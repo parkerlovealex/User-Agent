@@ -199,6 +199,14 @@ export default async function Privacy() {
       <p className="small">
         <Link href="/privacy/delete">Request data deletion</Link>
       </p>
+      <p>
+        Where conversion measurement is enabled, Smartlink stores goal, link and click
+        attribution, conversion value, currency, timestamp and an idempotency key for up
+        to 90 days. Server-to-server postbacks are authenticated with per-goal
+        signatures. Redirect rules use device type, operating system, country and
+        language to select a destination; the final destination domain is shown on the
+        opening notice.
+      </p>
     </main>
   );
 }
