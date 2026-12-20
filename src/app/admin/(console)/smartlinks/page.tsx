@@ -332,6 +332,10 @@ export default async function Links({
                     <b>{link.records}</b> retained records
                   </span>
                   <span>
+                    <b>{link.conversions ?? 0}</b> conversions ·{" "}
+                    <b>{link.conversion_rate ?? 0}%</b> rate
+                  </span>
+                  <span>
                     <b>{link.week}</b> in 7 days
                   </span>
                   <span>
@@ -373,6 +377,12 @@ export default async function Links({
                     href={`/admin/records?smartlink=${encodeURIComponent(link.id)}`}
                   >
                     View records
+                  </a>
+                  <a
+                    className="button secondary compact"
+                    href={`/admin/smartlinks/${link.id}/rules`}
+                  >
+                    Redirect rules
                   </a>
                   {!link.deleted_at ? (
                     <LinkEditor
