@@ -1,6 +1,6 @@
 {
   "name": "cpa-smartlink",
-  "version": "3.0.1",
+  "version": "3.1.0",
   "private": true,
   "engines": {
     "node": ">=22.22.2",
@@ -29,7 +29,8 @@
     "test:device-research": "node --experimental-strip-types --test tests/device-research-core.test.mjs tests/robots-policy.test.mjs tests/device-research-adapters.test.mjs",
     "check:link-template-seed": "node scripts/check-link-template-seed.mjs",
     "test:app-links": "node --test tests/app-link-detection.test.mjs",
-    "check:app-links": "node --test tests/app-link-detection.test.mjs"
+    "check:app-links": "node --test tests/app-link-detection.test.mjs",
+    "test:3.1.0": "node --test tests/redirect-rules.test.mjs tests/postback-security.test.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "1.2.2",
