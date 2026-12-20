@@ -4,6 +4,11 @@ import { issue } from "@/lib/http";
 import { getDatabase } from "@/lib/database";
 import { logApiError } from "@/lib/diagnostics";
 import { publicExternalLandingTarget } from "@/lib/smartlinks";
+import {
+  matchRedirectRule,
+  redirectContextFromHeaders,
+  type RedirectRule,
+} from "@/lib/redirect-rules";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +53,24 @@ export async function GET(request: Request) {
             AND t.publication_status='enabled' AND t.policy_version=s.policy_version
         ))`;
     const row = rows[0];
+    let effectiveDestination = row ? String(row.destination_url) : "";
+    if (row && row.resolution_type === "active" && !isCancellationFallback) {
+      const rules =
+        await getDatabase()`SELECT id,position,device_type AS "deviceType",os,country,language,destination_url AS "destinationUrl"
+        FROM smartlink_redirect_rules WHERE link_id=${String(row.id)}::uuid AND enabled=true ORDER BY position`;
+      const typedRules: RedirectRule[] = rules.map((rule) => ({
+        id: String(rule.id),
+        position: Number(rule.position),
+        deviceType: typeof rule.deviceType === "string" ? rule.deviceType : null,
+        os: typeof rule.os === "string" ? rule.os : null,
+        country: typeof rule.country === "string" ? rule.country : null,
+        language: typeof rule.language === "string" ? rule.language : null,
+        destinationUrl: String(rule.destinationUrl),
+      }));
+      effectiveDestination =
+        matchRedirectRule(typedRules, redirectContextFromHeaders(request.headers))
+          .destinationUrl ?? effectiveDestination;
+    }
     const target = !row
       ? null
       : row.resolution_type === "lifecycle"
@@ -57,7 +80,7 @@ export async function GET(request: Request) {
           : await publicExternalLandingTarget(
               String(row.id),
               Number(row.link_revision),
-              String(row.destination_url),
+              effectiveDestination,
               request.url,
             );
     if (!target) return issue("This link is unavailable.", 404);
