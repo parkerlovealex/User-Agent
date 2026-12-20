@@ -14,11 +14,13 @@ import {
   Files,
   Database,
   FlaskConical,
+  Target,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 const nav = [
   { path: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { path: "/admin/smartlinks", label: "Smartlinks", icon: Link2 },
+  { path: "/admin/conversions", label: "Conversions", icon: Target },
   { path: "/admin/records", label: "Visits", icon: Rows3 },
   { path: "/admin/devices", label: "Devices", icon: Monitor },
   { path: "/admin/catalog", label: "Device Catalog", icon: Database },
