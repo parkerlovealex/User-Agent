@@ -2,12 +2,16 @@ import { dateTime } from "@/lib/display";
 import { listAbuseReports } from "@/lib/smartlinks";
 import { requireAdmin } from "@/lib/require-admin";
 import { AbuseReportActions } from "@/components/abuse-report-actions";
+import { getDatabase } from "@/lib/database";
 
 export const metadata = { title: "Abuse reports" };
 
 export default async function ReportsPage() {
   await requireAdmin();
-  const reports = await listAbuseReports();
+  const [reports, conversionSummary] = await Promise.all([
+    listAbuseReports(),
+    getDatabase()`SELECT count(*)::int AS total, count(*) FILTER (WHERE converted_at>=now()-interval '30 days')::int AS last_30_days FROM smartlink_conversions`,
+  ]);
   const pending = reports.filter((report) => report.status === "pending").length;
 
   return (
@@ -19,7 +23,13 @@ export default async function ReportsPage() {
             Review public-link reports and disable links that require immediate action.
           </p>
         </div>
-        <span className="count">{pending} pending</span>
+        <div className="actions">
+          <span className="count">{pending} pending</span>
+          <span className="count">{conversionSummary[0]?.total ?? 0} conversions</span>
+          <span className="count">
+            {conversionSummary[0]?.last_30_days ?? 0} in 30 days
+          </span>
+        </div>
       </header>
 
       {reports.length === 0 ? (
