@@ -26,6 +26,9 @@ export async function GET(request: Request) {
           `WITH removed AS (DELETE FROM ${t} WHERE expires_at<=now() RETURNING 1) SELECT count(*)::int AS count FROM removed`,
         ),
       ),
+      sql`DELETE FROM smartlink_conversions WHERE converted_at < now()-interval '90 days'`,
+      sql`DELETE FROM conversion_postback_rate WHERE expires_at<=now()`,
+      sql`DELETE FROM conversion_postback_nonces WHERE expires_at<=now()`,
       sql.query(`WITH marked AS (
         UPDATE smartlinks SET expired_at=coalesce(expired_at,clock_timestamp())
         WHERE expired_at IS NULL AND ((expires_at IS NOT NULL AND expires_at<=clock_timestamp())
