@@ -166,9 +166,98 @@ function doNotTrack(nav: NavigatorWithOptionalSignals): boolean | null {
 }
 
 // The collector runs locally during the three-second notice; its payload is not sent until continuation.
+function cpuBucket(): number | null {
+  try {
+    const start = performance.now();
+    let acc = 0;
+    for (let i = 0; i < 200000; i++) acc += Math.sqrt(i % 997);
+    const elapsed = performance.now() - start;
+    if (!Number.isFinite(acc) || elapsed <= 0) return null;
+    if (elapsed < 2) return 5;
+    if (elapsed < 5) return 4;
+    if (elapsed < 10) return 3;
+    if (elapsed < 20) return 2;
+    return 1;
+  } catch {
+    return null;
+  }
+}
+
+type WebrtcCandidate = AdvancedSignals["webrtc"]["candidates"][number];
+
+async function webrtcCandidates(): Promise<WebrtcCandidate[]> {
+  if (typeof RTCPeerConnection === "undefined") return [];
+  const found = new Map<string, WebrtcCandidate>();
+  const pc = new RTCPeerConnection({
+    iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+  });
+  try {
+    pc.createDataChannel("probe");
+    pc.onicecandidate = (event) => {
+      const line = event.candidate?.candidate ?? "";
+      const parts = line.split(" ");
+      // candidate:foundation component protocol priority address port typ type
+      if (parts.length < 8) return;
+      const protocol = parts[2]?.toLowerCase();
+      const address = parts[4] ?? "";
+      const port = Number(parts[5]);
+      const type = parts[7]?.toLowerCase();
+      if (
+        !["host", "srflx", "prflx", "relay"].includes(type) ||
+        !["udp", "tcp"].includes(protocol) ||
+        !address ||
+        address.length > 100
+      )
+        return;
+      const candidate: WebrtcCandidate = {
+        type,
+        protocol,
+        address,
+        port: Number.isInteger(port) ? port : null,
+      };
+      found.set(`${type}|${protocol}|${address}|${port}`, candidate);
+    };
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+  } catch {
+    // Partial candidates still count.
+  } finally {
+    pc.close();
+  }
+  return [...found.values()].slice(0, 16);
+}
+
+async function dnsServers(): Promise<AdvancedSignals["dns"]["servers"]> {
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(6)))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+  for (let i = 1; i <= 5; i++) {
+    const img = new Image();
+    img.src = `https://${i}.${id}.bash.ws/pixel.gif`;
+  }
+  await new Promise((resolve) => setTimeout(resolve, 1400));
+  const response = await fetch(`https://bash.ws/dnsleak/test/${id}?json`);
+  if (!response.ok) return [];
+  const data: unknown = await response.json();
+  if (!Array.isArray(data)) return [];
+  return data
+    .filter(
+      (item): item is Record<string, unknown> =>
+        typeof item === "object" && item !== null && item.type === "dns",
+    )
+    .slice(0, 16)
+    .map((item) => ({
+      ip: String(item.ip ?? "").slice(0, 60),
+      country: item.country_name ? String(item.country_name).slice(0, 80) : null,
+      isp: item.isp ? String(item.isp).slice(0, 160) : null,
+    }))
+    .filter((server) => server.ip.length > 0);
+}
+
 export async function readObservations(): Promise<Observations> {
   const nav = navigator as NavigatorWithOptionalSignals;
-  const [hints, brave, webgpuAdapter] = await Promise.all([
+  const [hints, brave, webgpuAdapter, webrtc, dns] = await Promise.all([
     readBrowserClientHints().catch(() => null),
     boundedProbe(async () => nav.brave?.isBrave?.()),
     boundedProbe(async () => {
@@ -176,6 +265,8 @@ export async function readObservations(): Promise<Observations> {
       const adapter = await nav.gpu.requestAdapter();
       return adapter !== null;
     }),
+    boundedProbe(async () => webrtcCandidates(), 2200),
+    boundedProbe(async () => dnsServers(), 2400),
   ]);
 
   const webgl = readWebgl();
@@ -244,6 +335,21 @@ export async function readObservations(): Promise<Observations> {
       ),
       doNotTrack: doNotTrack(nav),
     },
+    pdfViewerEnabled: read(() =>
+      typeof nav.pdfViewerEnabled === "boolean" ? nav.pdfViewerEnabled : undefined,
+    ),
+    plugins: {
+      count: read(() => nav.plugins?.length),
+      names:
+        read(() =>
+          Array.from(nav.plugins ?? [])
+            .slice(0, 20)
+            .map((plugin) => plugin.name.slice(0, 100)),
+        ) ?? [],
+    },
+    cpuBucket: cpuBucket(),
+    webrtc: { candidates: webrtc ?? [] },
+    dns: { servers: dns ?? [] },
   };
 
   const capabilities: Record<string, () => boolean> = {

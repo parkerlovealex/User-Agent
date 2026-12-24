@@ -337,6 +337,13 @@ function requestMetadata(headers: Headers, originalReferrer: string | null) {
   return {
     referrer: originalReferrer,
     acceptLanguage: boundedHeader(headers, "accept-language", 2048),
+    requestedWith: boundedHeader(headers, "x-requested-with", 200),
+    accept: boundedHeader(headers, "accept", 500),
+    acceptEncoding: boundedHeader(headers, "accept-encoding", 200),
+    secFetchDest: boundedHeader(headers, "sec-fetch-dest", 50),
+    secFetchMode: boundedHeader(headers, "sec-fetch-mode", 50),
+    secFetchSite: boundedHeader(headers, "sec-fetch-site", 50),
+    upgradeInsecureRequests: boundedHeader(headers, "upgrade-insecure-requests", 10),
     clientHintHeaders,
   };
 }

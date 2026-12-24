@@ -64,6 +64,20 @@ export type AdvancedSignals = {
     globalPrivacyControl: NullableBoolean;
     doNotTrack: NullableBoolean;
   };
+  pdfViewerEnabled: NullableBoolean;
+  plugins: { count: number | null; names: string[] };
+  cpuBucket: number | null;
+  webrtc: {
+    candidates: {
+      type: string;
+      protocol: string;
+      address: string;
+      port: number | null;
+    }[];
+  };
+  dns: {
+    servers: { ip: string; country: string | null; isp: string | null }[];
+  };
 };
 
 export type Observations = Record<Metric, number | null> & {
@@ -109,6 +123,11 @@ const emptyAdvanced = (): AdvancedSignals => ({
   },
   webgpu: { apiAvailable: null, adapterAvailable: null },
   privacy: { globalPrivacyControl: null, doNotTrack: null },
+  pdfViewerEnabled: null,
+  plugins: { count: null, names: [] },
+  cpuBucket: null,
+  webrtc: { candidates: [] },
+  dns: { servers: [] },
 });
 
 const hintStrings = {
@@ -252,6 +271,11 @@ function advancedSignals(value: unknown): AdvancedSignals {
       "webgl",
       "webgpu",
       "privacy",
+      "pdfViewerEnabled",
+      "plugins",
+      "cpuBucket",
+      "webrtc",
+      "dns",
     ])
   )
     throw new Error("Invalid advanced signals.");
@@ -263,6 +287,9 @@ function advancedSignals(value: unknown): AdvancedSignals {
   const webgl = nestedObject(value.webgl);
   const webgpu = nestedObject(value.webgpu);
   const privacy = nestedObject(value.privacy);
+  const plugins = nestedObject(value.plugins);
+  const webrtc = nestedObject(value.webrtc);
+  const dns = nestedObject(value.dns);
 
   for (const [nested, keys] of [
     [visual, ["width", "height", "scale"]],
@@ -272,6 +299,9 @@ function advancedSignals(value: unknown): AdvancedSignals {
     [webgl, ["available", "version", "maxTextureSizeBucket", "maxVertexAttribsBucket"]],
     [webgpu, ["apiAvailable", "adapterAvailable"]],
     [privacy, ["globalPrivacyControl", "doNotTrack"]],
+    [plugins, ["count", "names"]],
+    [webrtc, ["candidates"]],
+    [dns, ["servers"]],
   ] as const) {
     if (!isObject(nested) || !onlyKeys(nested, keys))
       throw new Error("Invalid nested advanced signal.");
@@ -348,6 +378,64 @@ function advancedSignals(value: unknown): AdvancedSignals {
       globalPrivacyControl: bool(privacy.globalPrivacyControl),
       doNotTrack: bool(privacy.doNotTrack),
     },
+    pdfViewerEnabled: bool(value.pdfViewerEnabled),
+    plugins: pluginList(plugins),
+    cpuBucket: numberValue(value.cpuBucket, 1, 5, true),
+    webrtc: { candidates: webrtcCandidates(webrtc.candidates) },
+    dns: { servers: dnsServers(dns.servers) },
+  };
+}
+
+function webrtcCandidates(value: unknown) {
+  if (value == null) return [];
+  if (!Array.isArray(value) || value.length > 16)
+    throw new Error("Invalid WebRTC candidates.");
+  return value.map((item) => {
+    if (!isObject(item) || !onlyKeys(item, ["type", "protocol", "address", "port"]))
+      throw new Error("Invalid WebRTC candidate.");
+    const type = oneOf(item.type, ["host", "srflx", "prflx", "relay"] as const);
+    const protocol = oneOf(item.protocol, ["udp", "tcp"] as const);
+    const address = text(item.address, 100);
+    if (!type || !protocol || !address) throw new Error("Invalid WebRTC candidate.");
+    return {
+      type,
+      protocol,
+      address,
+      port: numberValue(item.port, 0, 65535, true),
+    };
+  });
+}
+
+function dnsServers(value: unknown) {
+  if (value == null) return [];
+  if (!Array.isArray(value) || value.length > 16)
+    throw new Error("Invalid DNS servers.");
+  return value.map((item) => {
+    if (!isObject(item) || !onlyKeys(item, ["ip", "country", "isp"]))
+      throw new Error("Invalid DNS server.");
+    const ip = text(item.ip, 60);
+    if (!ip) throw new Error("Invalid DNS server.");
+    return { ip, country: text(item.country, 80), isp: text(item.isp, 160) };
+  });
+}
+
+function pluginList(value: Record<string, unknown>): {
+  count: number | null;
+  names: string[];
+} {
+  const names = value.names ?? [];
+  if (
+    !Array.isArray(names) ||
+    names.length > 20 ||
+    names.some(
+      (item) =>
+        typeof item !== "string" || item.length > 100 || /[\p{Cc}\p{Cs}]/u.test(item),
+    )
+  )
+    throw new Error("Invalid plugins.");
+  return {
+    count: numberValue(value.count, 0, 1000, true),
+    names: [...new Set(names as string[])],
   };
 }
 
