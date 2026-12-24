@@ -236,6 +236,11 @@ export function VisitEvidence({ record: r }: { record: DeviceRecord }) {
             )?.globalPrivacyControl,
             "Do Not Track": (advanced.privacy as Record<string, unknown> | undefined)
               ?.doNotTrack,
+            "PDF viewer enabled": advanced.pdfViewerEnabled,
+            Plugins: advanced.plugins,
+            "CPU bucket (1 slow, 5 fast)": advanced.cpuBucket,
+            "WebRTC candidates": advanced.webrtc,
+            "DNS servers": advanced.dns,
           }).map(([label, value]) => (
             <SimpleRow key={label} label={label} value={value} />
           ))}
@@ -288,6 +293,13 @@ export function VisitEvidence({ record: r }: { record: DeviceRecord }) {
           {Object.entries({
             Referrer: r.request_metadata?.referrer,
             "Accept-Language": r.request_metadata?.acceptLanguage,
+            "X-Requested-With (in-app package)": r.request_metadata?.requestedWith,
+            Accept: r.request_metadata?.accept,
+            "Accept-Encoding": r.request_metadata?.acceptEncoding,
+            "Sec-Fetch-Dest": r.request_metadata?.secFetchDest,
+            "Sec-Fetch-Mode": r.request_metadata?.secFetchMode,
+            "Sec-Fetch-Site": r.request_metadata?.secFetchSite,
+            "Upgrade-Insecure-Requests": r.request_metadata?.upgradeInsecureRequests,
             "Client Hints request headers": r.request_metadata?.clientHintHeaders,
             "First-party visitor grouping": r.visitor_cookie_grouped
               ? "HMACed visitor cookie available"
