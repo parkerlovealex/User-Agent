@@ -70,7 +70,6 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
                 ? "First-party cookie hash available"
                 : "Not available",
               "Request metadata": r.request_metadata,
-              "Opening notice": r.consent_notice,
               Expires: dateTime(r.expires_at),
             })
               .filter(([, value]) => value != null)
