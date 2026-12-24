@@ -67,18 +67,23 @@ export default async function Privacy() {
                 pointer and hover capabilities; screen and viewport dimensions; display
                 capabilities; language, locale and time zone; coarse storage and network
                 capabilities; minimized WebGL capabilities and renderer; WebGPU
-                availability; and Global Privacy Control and Do Not Track flags.
+                availability; PDF viewer flag; browser plugin names; a coarse processor
+                speed bucket; WebRTC network candidates, which can include local and
+                public IP addresses; DNS resolver servers detected through a DNS leak
+                check service (bash.ws); and Global Privacy Control and Do Not Track
+                flags.
               </dd>
             </div>
             <div>
               <dt>Server request information</dt>
               <dd>
                 Trusted client IP when supplied by Vercel, full request User-Agent,
-                original referrer, Accept-Language, Client Hints request headers, and
-                Vercel country, region, time-zone and JA3/JA4 digest values only when
-                those trusted platform headers are present. Missing values remain
-                unavailable. JA3/JA4 describe TLS connection characteristics, not a
-                physical device.
+                original referrer, Accept-Language, X-Requested-With, Accept,
+                Accept-Encoding, Sec-Fetch and Upgrade-Insecure-Requests headers, Client
+                Hints request headers, and Vercel country, region, time-zone and JA3/JA4
+                digest values only when those trusted platform headers are present.
+                Missing values remain unavailable. JA3/JA4 describe TLS connection
+                characteristics, not a physical device.
               </dd>
             </div>
             <div>
